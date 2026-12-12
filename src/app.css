@@ -67,6 +67,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  overflow-y: auto;
 }
 
 main {
@@ -74,7 +75,8 @@ main {
   flex-direction: column;
   flex: 1;
   gap: 10px;
-  min-height: 0;
+  /* Room for at least one row; in a very crowded window the page scrolls instead. */
+  min-height: 150px;
   padding: 12px 16px;
 }
 

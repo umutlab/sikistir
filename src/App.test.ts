@@ -174,6 +174,52 @@ describe('App', () => {
     await screen.findByText(/Yeni sürüm hazır/)
   })
 
+  test('retry cannot ignore an unusable target', async () => {
+    const fake = await withFiles('film.mp4')
+    await fireEvent.click(button('Başlat'))
+    fake.send({ id: fake.started[0].id, type: 'failed', code: 'targetTooSmall', log: '' })
+    await screen.findByRole('button', { name: 'Tekrar dene' })
+    await fireEvent.input(screen.getByLabelText('Hedef video boyutu (MB)'), { target: { value: 'az' } })
+    expect(button('Tekrar dene')).toBeDisabled()
+  })
+
+  test('says so when the saved file cannot be shown any more', async () => {
+    const fake = await withFiles('film.mp4')
+    vi.mocked(fake.api.reveal).mockRejectedValueOnce('gone')
+    await fireEvent.click(button('Başlat'))
+    fake.send({ id: fake.started[0].id, type: 'done', path: 'x.mp4', before: 2, after: 1 })
+    await fireEvent.click(await screen.findByRole('button', { name: 'Klasörde göster: film.mp4' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('bulunamadı')
+  })
+
+  test('finishing keeps focus and announces through the same element', async () => {
+    const fake = await withFiles('film.mp4')
+    await fireEvent.click(button('Başlat'))
+    const region = document.querySelector('li [aria-live]')!
+    const cancel = button('İptal et: film.mp4')
+    cancel.focus()
+    fake.send({ id: fake.started[0].id, type: 'notSmaller' })
+    await screen.findByText(/Daha fazla küçülmedi/)
+    expect(document.querySelector('li [aria-live]')).toBe(region)
+    expect(button('Listeden kaldır: film.mp4')).toBe(cancel)
+    expect(document.activeElement).toBe(cancel)
+  })
+
+  test('removing a row leaves focus on the file picker', async () => {
+    await withFiles('film.mp4')
+    await fireEvent.click(button('Listeden kaldır: film.mp4'))
+    await waitFor(() => expect(document.activeElement).toBe(button('Dosya seç')))
+  })
+
+  test('the page cannot be reloaded from the keyboard while jobs may be running', () => {
+    render(App, { api: fakeApi().api })
+    for (const init of [{ key: 'F5' }, { key: 'r', ctrlKey: true }, { key: 'R', ctrlKey: true, shiftKey: true }]) {
+      const event = new KeyboardEvent('keydown', { ...init, cancelable: true, bubbles: true })
+      document.body.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
+    }
+  })
+
   test('warns that PNG shrinks little and metadata may be lost', async () => {
     await withFiles('a.png')
     expect(screen.getByText(/PNG kayıpsızdır/)).toBeTruthy()

@@ -14,9 +14,18 @@
     oncancel: (job: Job) => void
     onremove: (job: Job) => void
     onretry: (job: Job) => void
-    onreveal: (path: string) => void
+    onreveal: (path: string) => Promise<void>
+    blocked: boolean
   }
-  let { job, locale, oncancel, onremove, onretry, onreveal }: Props = $props()
+  let { job, locale, oncancel, onremove, onretry, onreveal, blocked }: Props = $props()
+
+  let missing = $state(false)
+  const reveal = (path: string) =>
+    onreveal(path).then(
+      () => (missing = false),
+      () => (missing = true),
+    )
+  const dismiss = $derived(t(isActive(job) ? 'button.cancel' : 'button.remove', locale))
 
   const percent = $derived(Math.round(job.percent))
   const share = (value: number) => new Intl.NumberFormat(locale, { style: 'percent' }).format(value / 100)
@@ -54,8 +63,11 @@
         </div>
         <span>{share(percent)}</span>
       </div>
-    {:else}
-      <p class="status" aria-live="polite">
+    {/if}
+
+    <!-- Always present, so that screen readers hear the text change when a job ends. -->
+    <p class="status" aria-live="polite">
+      {#if job.status !== 'failed' && job.status !== 'running'}
         {#if job.status === 'done' && job.result}
           {@const saved = savedPercent(job.result.before, job.result.after)}
           <strong>
@@ -65,42 +77,35 @@
         {:else if job.status !== 'done'}
           {t(`status.${job.status}`, locale)} · {formatBytes(job.bytes, locale)}
         {/if}
-      </p>
-    {/if}
+      {/if}
+    </p>
+    {#if missing}<p class="bad" role="alert">{t('error.missing', locale)}</p>{/if}
   </div>
 
   {#if job.status === 'failed' && job.kind}
-    <button class="secondary" onclick={() => onretry(job)}>{t('button.retry', locale)}</button>
+    <button class="secondary" disabled={blocked && job.kind === 'video'} onclick={() => onretry(job)}>
+      {t('button.retry', locale)}
+    </button>
   {/if}
   {#if job.status === 'done' && job.result}
     <button
       class="ghost"
       aria-label="{t('button.reveal', locale)}: {job.name}"
       title={t('button.reveal', locale)}
-      onclick={() => onreveal(job.result!.path)}
+      onclick={() => reveal(job.result!.path)}
     >
       <FolderOpen size={18} aria-hidden="true" />
     </button>
   {/if}
-  {#if isActive(job)}
-    <button
-      class="ghost"
-      aria-label="{t('button.cancel', locale)}: {job.name}"
-      title={t('button.cancel', locale)}
-      onclick={() => oncancel(job)}
-    >
-      <X size={18} aria-hidden="true" />
-    </button>
-  {:else}
-    <button
-      class="ghost"
-      aria-label="{t('button.remove', locale)}: {job.name}"
-      title={t('button.remove', locale)}
-      onclick={() => onremove(job)}
-    >
-      <X size={18} aria-hidden="true" />
-    </button>
-  {/if}
+  <!-- One button for both, so that keyboard focus survives the end of a job. -->
+  <button
+    class="ghost"
+    aria-label="{dismiss}: {job.name}"
+    title={dismiss}
+    onclick={() => (isActive(job) ? oncancel(job) : onremove(job))}
+  >
+    <X size={18} aria-hidden="true" />
+  </button>
 </li>
 
 <style>
@@ -167,6 +172,7 @@
     cursor: pointer;
   }
   pre {
+    user-select: text;
     max-height: 120px;
     overflow: auto;
     white-space: pre-wrap;

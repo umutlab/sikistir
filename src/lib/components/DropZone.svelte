@@ -13,7 +13,7 @@
     <p class="title">{t('drop.title', locale)}</p>
     {#if !compact}<p class="hint">{t('drop.or', locale)}</p>{/if}
   </div>
-  <button class="secondary" onclick={onpick}>{t('drop.button', locale)}</button>
+  <button data-pick class="secondary" onclick={onpick}>{t('drop.button', locale)}</button>
 </div>
 
 <style>

@@ -9,12 +9,14 @@
 </script>
 
 <section role="status" aria-labelledby="update-title">
+  <div class="text">
   <h2 id="update-title">{t('update.title', locale)}: {update.version}</h2>
   {#if update.notes}
     <!-- Focusable so that long notes can be scrolled from the keyboard. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="notes" tabindex="0">{update.notes}</div>
   {/if}
+  </div>
   <div class="actions">
     <button class="secondary" onclick={ondismiss}>{t('update.later', locale)}</button>
     <button class="primary" onclick={ondownload}>
@@ -51,5 +53,23 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+  .text {
+    min-width: 0;
+  }
+  /* Short windows: keep the banner low so the file list stays on screen. */
+  @media (max-height: 600px) {
+    section {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+    }
+    .notes {
+      max-height: 2.5rem;
+    }
+    .actions {
+      flex-shrink: 0;
+    }
   }
 </style>

@@ -47,6 +47,11 @@ describe('parseTarget', () => {
     expect(parseTarget('2,5 MB')).toBe(2_500_000)
   })
 
+  test('refuses what could be a thousands separator', () => {
+    for (const text of ['1.500', '1,500 MB']) expect(parseTarget(text)).toBeNull()
+    expect(parseTarget('1.5')).toBe(1_500_000)
+  })
+
   test('tells empty apart from unusable', () => {
     expect(parseTarget('  ')).toBeUndefined()
     for (const text of ['abc', '0', '-3', '25 GB']) expect(parseTarget(text)).toBeNull()

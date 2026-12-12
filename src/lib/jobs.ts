@@ -22,16 +22,20 @@ export type Job = {
   log?: string
 }
 
+const FINISHED: Status[] = ['done', 'notSmaller', 'cancelled']
+
+/** Adding a file that already finished lists it afresh, ready for other settings. */
 export function addFiles(jobs: Job[], infos: FileInfo[]): Job[] {
-  const seen = new Set(jobs.map((job) => job.path))
-  const added: Job[] = []
+  const rows = new Map(jobs.map((job) => [job.path, job]))
+  const seen = new Set<string>()
   for (const { path, name, kind, bytes, error } of infos) {
-    if (seen.has(path)) continue
+    const existing = rows.get(path)
+    if (seen.has(path) || (existing && !FINISHED.includes(existing.status))) continue
     seen.add(path)
     const base = { path, name, kind, bytes, percent: 0 }
-    added.push(error ? { ...base, status: 'failed', errorCode: error } : { ...base, status: 'ready' })
+    rows.set(path, error ? { ...base, status: 'failed', errorCode: error } : { ...base, status: 'ready' })
   }
-  return [...jobs, ...added]
+  return [...rows.values()]
 }
 
 /** A fresh attempt: whatever the previous one reported is dropped. */

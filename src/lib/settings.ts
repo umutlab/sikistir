@@ -25,7 +25,10 @@ export const defaultSettings: Settings = {
 /** Bytes for "25", "2,5 MB" and the like; undefined when empty, null when unusable. */
 export function parseTarget(text: string): number | null | undefined {
   if (!text.trim()) return undefined
-  const megabytes = Number(text.trim().replace(/\s*mb$/i, '').replace(',', '.'))
+  const number = text.trim().replace(/\s*mb$/i, '')
+  // "1.500" may mean fifteen hundred or one and a half, so it is asked again.
+  if (/^\d+[.,]\d{3}$/.test(number)) return null
+  const megabytes = Number(number.replace(',', '.'))
   return Number.isFinite(megabytes) && megabytes > 0 ? Math.round(megabytes * 1_000_000) : null
 }
 

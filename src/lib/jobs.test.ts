@@ -20,6 +20,20 @@ describe('addFiles', () => {
     expect(first).toHaveLength(1)
   })
 
+  test('adding a finished file again makes it ready for new settings', () => {
+    for (const message of [
+      { id: 1, type: 'notSmaller' },
+      { id: 1, type: 'cancelled' },
+      { id: 1, type: 'done', path: 'a-kucuk.mp4', before: 100, after: 50 },
+    ] as const) {
+      const again = addFiles(applyEvent(running(), message), [info('a.mp4')])
+      expect(again).toHaveLength(1)
+      expect(again[0]).toMatchObject({ status: 'ready' })
+      expect(again[0].result).toBeUndefined()
+    }
+    expect(addFiles(running(), [info('a.mp4')])[0].status).toBe('queued')
+  })
+
   test('shows unusable files as failed', () => {
     const [job] = addFiles([], [info('a.pdf', 'unsupported')])
     expect(job).toMatchObject({ status: 'failed', errorCode: 'unsupported' })

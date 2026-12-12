@@ -208,6 +208,9 @@
     outline: 2px solid var(--focus);
     outline-offset: -4px;
   }
+  .segmented input:checked:focus-visible + span {
+    outline-color: var(--on-primary);
+  }
   .output-label {
     color: var(--muted);
   }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { tauriApi, type Api, type HwEncoder } from './lib/api'
   import DropZone from './lib/components/DropZone.svelte'
   import Header from './lib/components/Header.svelte'
@@ -8,7 +8,7 @@
   import UpdateBanner from './lib/components/UpdateBanner.svelte'
   import type { Locale } from './lib/format'
   import { addFiles, applyEvent, isStartable, markQueued, type Job } from './lib/jobs'
-  import { defaultSettings, toOptions, type Settings } from './lib/settings'
+  import { defaultSettings, parseTarget, toOptions, type Settings } from './lib/settings'
   import type { Update } from './lib/update'
 
   let { api = tauriApi }: { api?: Api } = $props()
@@ -23,6 +23,7 @@
   let update = $state.raw<Update | null>(null)
   let checksUpdates = $state(stored('updates') !== 'off')
   let encoder = $state<HwEncoder | null>(null)
+  const badTarget = $derived(settings.mode === 'compress' && parseTarget(settings.targetMb) === null)
   // Starts from the clock so ids stay unique if the page is reloaded.
   let nextId = Date.now()
 
@@ -45,6 +46,19 @@
     } catch (error) {
       jobs = applyEvent(jobs, { id, type: 'failed', code: String(error), log: '' })
     }
+  }
+
+  async function remove(job: Job) {
+    jobs = jobs.filter((other) => other.path !== job.path)
+    // The focused button is gone; without this the keyboard starts again from the top.
+    await tick()
+    document.querySelector<HTMLElement>('[data-pick]')?.focus()
+  }
+
+  /** A reload would forget the list while its jobs keep running. */
+  function blockReload(event: KeyboardEvent) {
+    const reload = event.key === 'F5' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'r')
+    if (reload) event.preventDefault()
   }
 
   function toggleLanguage() {
@@ -91,6 +105,8 @@
   })
 </script>
 
+<svelte:window onkeydown={blockReload} />
+
 <Header {locale} {checksUpdates} onlanguage={toggleLanguage} ontheme={toggleTheme} onupdates={toggleUpdates} />
 
 {#if update}
@@ -109,9 +125,10 @@
       {jobs}
       {locale}
       oncancel={(job) => api.cancel(job.id!)}
-      onremove={(job) => (jobs = jobs.filter((other) => other.path !== job.path))}
+      onremove={remove}
       onretry={run}
       onreveal={(path) => api.reveal(path)}
+      blocked={badTarget}
     />
   {/if}
 </main>
