@@ -1,0 +1,41 @@
+# Sıkıştır
+
+Windows için çevrimdışı video ve fotoğraf dönüştürme ve küçültme uygulaması. Dosyalarınız bilgisayarınızdan çıkmaz. [English](README.en.md)
+
+## Neler yapar
+
+- Sürükleyip bırakılan dosyaları sıraya alır, ilerlemeyi ve kazanılan boyutu gösterir.
+- **Küçült:** üç kalite ayarı; videoda isteğe bağlı hedef boyut (ör. 25 MB); en uzun kenarı küçültme.
+- **Dönüştür:** video → MP4, WebM, MKV; fotoğraf → JPG, PNG, WebP, AVIF.
+- Girdi: MP4, MOV, MKV, AVI, WebM, JPG, PNG, WebP, BMP, TIFF.
+- Orijinal dosyaya dokunmaz. Küçültmede sonuç daha büyük çıkarsa dosya oluşturmaz.
+
+## Bilinen sınırlar
+
+- HEIC (iPhone) fotoğrafları henüz desteklenmiyor.
+- Fotoğrafların çekim tarihi ve konum bilgisi korunmayabilir.
+- AVIF ve JPG çıktılarında saydam alanlar beyaz olur.
+- Hareketli GIF/WebP desteklenmiyor.
+- Kurulum dosyası imzasızdır; Windows ilk açılışta uyarı gösterebilir.
+
+## Kaynaktan derleme
+
+Gerekenler: Windows 10/11, [Rust](https://rustup.rs) (MSVC), Visual Studio C++ Build Tools, Node.js.
+
+```powershell
+npm install
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/fetch-ffmpeg.ps1
+```
+
+```powershell
+npm run tauri build
+```
+
+Kurulum dosyası `target/release/bundle/nsis/` altında oluşur.
+
+## Lisans
+
+GPL-3.0-or-later. Paketlenen bileşenler: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

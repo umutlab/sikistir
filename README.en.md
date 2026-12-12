@@ -1,0 +1,41 @@
+# Sıkıştır
+
+An offline video and photo converter and compressor for Windows. Your files never leave your computer. [Türkçe](README.md)
+
+## What it does
+
+- Queues dropped files and shows progress and the space saved.
+- **Compress:** three quality presets, an optional target size for videos (for example 25 MB), and resizing by longest side.
+- **Convert:** video to MP4, WebM, MKV; photos to JPG, PNG, WebP, AVIF.
+- Input: MP4, MOV, MKV, AVI, WebM, JPG, PNG, WebP, BMP, TIFF.
+- Never touches the original. When compressing does not make a file smaller, nothing is written.
+
+## Known limits
+
+- HEIC (iPhone) photos are not supported yet.
+- Capture date and location of photos may not be kept.
+- Transparent areas become white in AVIF and JPG output.
+- Animated GIF/WebP is not supported.
+- The installer is unsigned, so Windows may warn on first launch.
+
+## Building from source
+
+You need Windows 10/11, [Rust](https://rustup.rs) (MSVC), Visual Studio C++ Build Tools and Node.js.
+
+```powershell
+npm install
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/fetch-ffmpeg.ps1
+```
+
+```powershell
+npm run tauri build
+```
+
+The installer is written to `target/release/bundle/nsis/`.
+
+## License
+
+GPL-3.0-or-later. Bundled components: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
