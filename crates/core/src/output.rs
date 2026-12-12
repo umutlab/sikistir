@@ -83,10 +83,10 @@ impl Reservations {
             let final_path = base.join(format!("{name}.{ext}"));
             let temp_path = base.join(format!("{name}.part.{ext}"));
             let taken = final_path.exists()
-                || temp_path.exists()
                 || key(&final_path) == key(input)
                 || names.contains(&key(&final_path));
-            if !taken {
+            // Creating the temporary file claims the name against other running copies.
+            if !taken && claim(&temp_path)? {
                 names.insert(key(&final_path));
                 return Ok(OutputSlot {
                     final_path,
@@ -99,6 +99,15 @@ impl Reservations {
             }
             n += 1;
         }
+    }
+}
+
+/// Creates `path` if nothing is there; false when something is.
+fn claim(path: &Path) -> std::io::Result<bool> {
+    match fs::File::create_new(path) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(false),
+        Err(e) => Err(e),
     }
 }
 

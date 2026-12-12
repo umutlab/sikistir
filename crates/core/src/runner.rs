@@ -12,8 +12,8 @@ use std::time::Duration;
 use crate::bitrate::{MIN_VIDEO_KBPS, video_kbps};
 use crate::job;
 use crate::output::{Committed, Reservations, commit};
-use crate::presets::{build_args, output_format, two_pass_args};
-use crate::probe::{Tools, command, probe};
+use crate::presets::{build_args, hardware_for, output_format, two_pass_args};
+use crate::probe::{Tools, command, probe_cancellable};
 use crate::progress::ProgressParser;
 use crate::types::{CoreError, JobOptions, MediaKind, Mode};
 
@@ -41,6 +41,7 @@ pub enum Outcome {
 }
 
 const LOG_LINES: usize = 30;
+const LINE_CHARS: usize = 1000;
 const TARGET_ATTEMPTS: u32 = 2;
 const POLL: Duration = Duration::from_millis(100);
 
@@ -111,7 +112,8 @@ fn tail(stream: impl Read) -> String {
         if kept.len() == LOG_LINES {
             kept.pop_front();
         }
-        kept.push_back(String::from_utf8_lossy(&line).trim_end().to_string());
+        let text = String::from_utf8_lossy(&line);
+        kept.push_back(text.trim_end().chars().take(LINE_CHARS).collect::<String>());
     }
     Vec::from(kept).join("\n")
 }
@@ -145,7 +147,7 @@ pub fn run_job(
     on_progress: &mut dyn FnMut(f32),
 ) -> Result<Outcome, CoreError> {
     let format = output_format(input, opts)?;
-    let info = probe(tools, input)?;
+    let info = probe_cancellable(tools, input, cancel)?;
     let is_video = format.kind() == MediaKind::Video;
     let duration = info.duration_secs.filter(|_| is_video);
     let target = opts
@@ -203,18 +205,29 @@ pub fn run_job(
                 shown = shown.max(p);
                 on_progress(shown);
             };
-            let args = build_args(input, &slot.temp_path, format, opts);
-            match run_ffmpeg(tools, args, duration, cancel, &mut report) {
-                // The card can refuse a particular video (size, format, busy driver).
-                Err(CoreError::FfmpegFailed { .. }) if opts.hardware.is_some() => {
-                    let software = JobOptions {
+            let mut encode = |opts: &JobOptions| {
+                let args = build_args(input, &slot.temp_path, format, opts);
+                run_ffmpeg(tools, args, duration, cancel, &mut report)
+            };
+            let first = encode(opts);
+            if hardware_for(format, opts).is_none() {
+                first?;
+            } else {
+                // The card can refuse a video, or write a file that did not get smaller.
+                let redo = match first {
+                    Err(CoreError::FfmpegFailed { .. }) => true,
+                    Err(error) => return Err(error),
+                    Ok(()) => {
+                        opts.mode == Mode::Compress
+                            && std::fs::metadata(&slot.temp_path)?.len() >= info.bytes
+                    }
+                };
+                if redo {
+                    encode(&JobOptions {
                         hardware: None,
                         ..opts.clone()
-                    };
-                    let args = build_args(input, &slot.temp_path, format, &software);
-                    run_ffmpeg(tools, args, duration, cancel, &mut report)?;
+                    })?;
                 }
-                result => result?,
             }
         }
     }
@@ -227,4 +240,15 @@ pub fn run_job(
         },
         Committed::NotSmaller => Outcome::NotSmaller,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_huge_log_line_is_cut() {
+        let log = tail("x".repeat(100_000).as_bytes());
+        assert!(log.len() <= 2000, "{}", log.len());
+    }
 }

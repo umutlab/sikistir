@@ -16,6 +16,7 @@ An offline video and photo converter and compressor for Windows. Your files neve
 - Capture date and location of photos may not be kept.
 - Transparent areas become white in AVIF and JPG output.
 - Animated WebP/PNG and GIF are not supported.
+- Graphics card acceleration (MP4/MKV) has been tried on NVIDIA only; AMD and Intel are untested. If it fails, the video is finished on the processor.
 - HDR videos (for example iPhone) are reduced to 8-bit and may look washed out on some screens.
 - If the app is force-closed (Task Manager, crash), a partial `.part` file stays behind; it is safe to delete.
 - The installer is unsigned, so Windows may warn on first launch.
@@ -38,10 +39,10 @@ npm run tauri build
 
 The installer is written to `target/release/bundle/nsis/`.
 
-For a portable zip that needs no installation, run after building:
+To build the installer and the no-install (portable) zip for distribution:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/make-portable.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
 ## License

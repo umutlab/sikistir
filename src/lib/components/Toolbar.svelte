@@ -32,9 +32,13 @@
   const badTarget = $derived(
     settings.mode === 'compress' && hasVideo && parseTarget(settings.targetMb) === null,
   )
-  const offerHardware = $derived(
-    encoder !== null && hasVideo && !(settings.mode === 'convert' && settings.videoFormat === 'webm'),
+  // Card encoders here write H.264, which a WebM file cannot hold.
+  const writesH264 = $derived(
+    settings.mode === 'convert'
+      ? hasVideo && settings.videoFormat !== 'webm'
+      : jobs.some((job) => job.kind === 'video' && !job.name.toLowerCase().endsWith('.webm')),
   )
+  const offerHardware = $derived(encoder !== null && writesH264)
   const cardIgnored = $derived(
     offerHardware && settings.useHardware && settings.mode === 'compress' && !!parseTarget(settings.targetMb),
   )

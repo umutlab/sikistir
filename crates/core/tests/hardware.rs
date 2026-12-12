@@ -60,3 +60,35 @@ fn unusable_hardware_falls_back_to_the_processor() {
         );
     }
 }
+
+/// Needs a card whose result is larger than this input while x264's is smaller.
+#[test]
+fn a_card_result_that_did_not_shrink_is_redone_on_the_processor() {
+    if detect(&tools()) != Some(HwEncoder::Nvenc) {
+        eprintln!("needs NVENC");
+        return;
+    }
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("v.mp4");
+    let picture = "testsrc2=size=1280x720:rate=30:duration=3";
+    let encode = [
+        "-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-pix_fmt", "yuv420p",
+    ];
+    ffmpeg(
+        &[&["-f", "lavfi", "-i", picture][..], &encode].concat(),
+        &input,
+    );
+    let opts = JobOptions {
+        hardware: Some(HwEncoder::Nvenc),
+        ..options(Mode::Compress)
+    };
+    let result = run_job(
+        &tools(),
+        &Reservations::default(),
+        &input,
+        &opts,
+        &CancelToken::default(),
+        &mut |_| {},
+    );
+    assert!(matches!(result, Ok(Outcome::Saved { .. })), "{result:?}");
+}

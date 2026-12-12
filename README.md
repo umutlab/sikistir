@@ -16,6 +16,7 @@ Windows için çevrimdışı video ve fotoğraf dönüştürme ve küçültme uy
 - Fotoğrafların çekim tarihi ve konum bilgisi korunmayabilir.
 - AVIF ve JPG çıktılarında saydam alanlar beyaz olur.
 - Hareketli WebP/PNG ve GIF desteklenmiyor.
+- Ekran kartıyla hızlandırma (MP4/MKV) yalnızca NVIDIA ile denendi; AMD ve Intel henüz denenmedi. Çalışmazsa video işlemciyle tamamlanır.
 - HDR videolar (ör. iPhone) 8 bite iner; bazı ekranlarda renkler soluk görünebilir.
 - Uygulama zorla kapatılırsa (Görev Yöneticisi, çökme) `.part` uzantılı yarım dosya kalır; silebilirsiniz.
 - Kurulum dosyası imzasızdır; Windows ilk açılışta uyarı gösterebilir.
@@ -38,10 +39,10 @@ npm run tauri build
 
 Kurulum dosyası `target/release/bundle/nsis/` altında oluşur.
 
-Kurulumsuz (taşınabilir) zip için derlemeden sonra:
+Dağıtılacak kurulum dosyasını ve kurulumsuz (taşınabilir) zip'i birlikte üretmek için:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/make-portable.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
 ## Lisans

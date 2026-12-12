@@ -1,5 +1,5 @@
 # Packs a release build into a zip that runs without installing.
-# Run after `npm run tauri build`.
+# Run through build-release.ps1, or after `npm run tauri build`.
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot -Parent

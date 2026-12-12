@@ -204,3 +204,18 @@ fn hardware_is_ignored_where_it_does_not_apply() {
     );
     assert_eq!(value_of(&jpg, "-c:v"), "mjpeg");
 }
+
+#[test]
+fn a_card_is_used_only_for_outputs_it_can_write() {
+    let nvenc = with_hardware(HwEncoder::Nvenc, Quality::Balanced);
+    assert_eq!(hardware_for(Format::Mp4, &nvenc), Some(HwEncoder::Nvenc));
+    assert_eq!(hardware_for(Format::Mkv, &nvenc), Some(HwEncoder::Nvenc));
+    assert_eq!(hardware_for(Format::Webm, &nvenc), None);
+    assert_eq!(hardware_for(Format::Jpg, &nvenc), None);
+}
+
+#[test]
+fn oversized_pictures_are_refused_before_decoding() {
+    let a = args(Format::Jpg, &opts(Mode::Compress, Quality::Balanced, None));
+    assert_eq!(value_of(&a, "-max_pixels"), "268435456");
+}

@@ -299,3 +299,25 @@ fn surround_audio_converts_to_webm() {
     );
     saved(run(&input, &convert_to(Format::Webm)));
 }
+
+#[test]
+fn a_playlist_disguised_as_a_video_cannot_pull_in_other_files() {
+    let dir = tempdir().unwrap();
+    video(&dir.path().join("private.mp4"), "320x240", 1, false);
+    let input = dir.path().join("holiday.mp4");
+    fs::write(&input, "ffconcat version 1.0\nfile private.mp4\n").unwrap();
+    let result = run(&input, &convert_to(Format::Mkv));
+    assert!(matches!(result, Err(CoreError::Unreadable)), "{result:?}");
+    assert_eq!(files_in(dir.path()), ["holiday.mp4", "private.mp4"]);
+}
+
+#[test]
+fn a_percent_name_is_a_file_name_not_a_sequence_pattern() {
+    let dir = tempdir().unwrap();
+    image(&dir.path().join("IMG001.jpg"), "testsrc=size=200x100");
+    let input = dir.path().join("IMG%03d.jpg");
+    image(&input, "testsrc=size=64x64");
+    let (path, _, _) = saved(run(&input, &convert_to(Format::Png)));
+    let out = probe(&tools(), &path).unwrap();
+    assert_eq!((out.width, out.height), (64, 64));
+}

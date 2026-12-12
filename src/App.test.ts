@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App.svelte'
 import type { Api, FileInfo, JobMessage } from './lib/api'
 
-const kinds: Record<string, FileInfo['kind']> = { mp4: 'video', png: 'image', jpg: 'image' }
+const kinds: Record<string, FileInfo['kind']> = { mp4: 'video', webm: 'video', png: 'image', jpg: 'image' }
 
 function fakeApi(encoder: 'nvenc' | null = null) {
   let send: (message: JobMessage) => void = () => {}
@@ -129,6 +129,17 @@ describe('App', () => {
     await fireEvent.click(box)
     await fireEvent.click(button('Başlat'))
     expect(fake.api.start).toHaveBeenCalledWith(expect.any(Number), 'film.mp4', expect.objectContaining({ hardware: 'nvenc' }))
+  })
+
+  test('the graphics card is not offered when every video stays WebM', async () => {
+    const fake = fakeApi('nvenc')
+    render(App, { api: fake.api })
+    await waitFor(() => expect(fake.api.onDrop).toHaveBeenCalled())
+    fake.drop(['klip.webm'])
+    await screen.findByText('klip.webm')
+    expect(screen.queryByLabelText(/Ekran kartını kullan/)).toBeNull()
+    fake.drop(['film.mp4'])
+    await screen.findByLabelText(/Ekran kartını kullan/)
   })
 
   test('warns that PNG shrinks little and metadata may be lost', async () => {

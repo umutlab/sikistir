@@ -1,10 +1,19 @@
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
 use crate::job;
+use crate::presets::demuxer_args;
+use crate::runner::CancelToken;
 use crate::types::CoreError;
+
+/// A healthy file answers in well under a second; a dead network share never does.
+const PROBE_LIMIT: Duration = Duration::from_secs(60);
+const POLL: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Clone)]
 pub struct Tools {
@@ -19,6 +28,41 @@ pub struct MediaInfo {
     pub height: u32,
     pub has_audio: bool,
     pub bytes: u64,
+}
+
+/// The child's standard output, unless it fails, takes longer than `limit` or is cancelled.
+fn output_within(
+    mut child: Child,
+    limit: Duration,
+    cancel: &CancelToken,
+) -> Result<Vec<u8>, CoreError> {
+    let mut stdout = child.stdout.take().ok_or(CoreError::Unreadable)?;
+    // Read while waiting, or a long report would fill the pipe and stall the child.
+    let reader = thread::spawn(move || {
+        let mut bytes = Vec::new();
+        stdout.read_to_end(&mut bytes).map(|_| bytes)
+    });
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if cancel.is_cancelled() || start.elapsed() >= limit {
+            // Killing a process that already exited is not a failure.
+            let _ = child.kill();
+            child.wait()?;
+            return Err(if cancel.is_cancelled() {
+                CoreError::Cancelled
+            } else {
+                CoreError::Unreadable
+            });
+        }
+        thread::sleep(POLL);
+    };
+    match reader.join() {
+        Ok(Ok(bytes)) if status.success() => Ok(bytes),
+        _ => Err(CoreError::Unreadable),
+    }
 }
 
 /// A child process that never opens a console window.
@@ -54,23 +98,28 @@ struct Container {
 }
 
 pub fn probe(tools: &Tools, path: &Path) -> Result<MediaInfo, CoreError> {
+    probe_cancellable(tools, path, &CancelToken::default())
+}
+
+pub(crate) fn probe_cancellable(
+    tools: &Tools,
+    path: &Path,
+    cancel: &CancelToken,
+) -> Result<MediaInfo, CoreError> {
     let bytes = std::fs::metadata(path)
         .map_err(|_| CoreError::Unreadable)?
         .len();
     let child = command(&tools.ffprobe)
-        .args(["-v", "error", "-protocol_whitelist", "file,pipe"])
+        .args(["-v", "error"])
+        .args(demuxer_args(path))
         .args(["-print_format", "json", "-show_format", "-show_streams"])
         .arg(path)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
     job::adopt(&child);
-    let output = child.wait_with_output()?;
-    if !output.status.success() {
-        return Err(CoreError::Unreadable);
-    }
-    let report: Report =
-        serde_json::from_slice(&output.stdout).map_err(|_| CoreError::Unreadable)?;
+    let output = output_within(child, PROBE_LIMIT, cancel)?;
+    let report: Report = serde_json::from_slice(&output).map_err(|_| CoreError::Unreadable)?;
     let picture = report
         .streams
         .iter()
@@ -98,4 +147,36 @@ pub fn probe(tools: &Tools, path: &Path) -> Result<MediaInfo, CoreError> {
             .any(|s| s.codec_type.as_deref() == Some("audio")),
         bytes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::*;
+
+    /// A program that stays busy for half a minute.
+    fn stalled() -> Command {
+        let mut slow = command(Path::new("ping"));
+        slow.args(["-n", "30", "127.0.0.1"]).stdout(Stdio::piped());
+        slow
+    }
+
+    #[test]
+    fn a_stalled_probe_gives_up() {
+        let start = Instant::now();
+        let child = stalled().spawn().unwrap();
+        let result = output_within(child, Duration::from_millis(300), &CancelToken::default());
+        assert!(matches!(result, Err(CoreError::Unreadable)), "{result:?}");
+        assert!(start.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn a_stalled_probe_can_be_cancelled() {
+        let cancel = CancelToken::default();
+        cancel.cancel();
+        let child = stalled().spawn().unwrap();
+        let result = output_within(child, Duration::from_secs(60), &cancel);
+        assert!(matches!(result, Err(CoreError::Cancelled)), "{result:?}");
+    }
 }

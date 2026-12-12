@@ -127,3 +127,20 @@ fn commit_never_overwrites() {
     assert_eq!(fs::read(&planned).unwrap(), b"someone else's");
     assert_eq!(fs::read(&path).unwrap().len(), 5);
 }
+
+#[test]
+fn two_copies_of_the_application_never_share_a_temp_file() {
+    let dir = tempdir().unwrap();
+    let input = file(dir.path(), "a.mp4", 10);
+    let (here, there) = (Reservations::default(), Reservations::default());
+    let first = here
+        .reserve(&input, Format::Mp4, Mode::Compress, None)
+        .unwrap();
+    let second = there
+        .reserve(&input, Format::Mp4, Mode::Compress, None)
+        .unwrap();
+    assert_ne!(first.temp_path, second.temp_path);
+    let kept = second.temp_path.clone();
+    drop(first);
+    assert!(kept.exists(), "one job removed the other job's file");
+}

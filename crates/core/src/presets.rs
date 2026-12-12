@@ -6,6 +6,8 @@ use crate::types::{CoreError, Format, HwEncoder, JobOptions, MediaKind, Mode, Qu
 
 const VIDEO_INPUTS: [&str; 5] = ["mp4", "mov", "mkv", "avi", "webm"];
 const IMAGE_INPUTS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff"];
+/// 16384 x 16384, above any camera or screen.
+const MAX_PIXELS: &str = "268435456";
 const EVEN_SIZE: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
 /// Paints transparent areas white for formats written without alpha.
 const FLATTEN: &str = "format=rgba,split[bg][fg];[bg]drawbox=c=white:t=fill:replace=1[white];\
@@ -56,12 +58,43 @@ pub(crate) fn input_args(input: &Path) -> Vec<OsString> {
         "-progress",
         "pipe:1",
         "-nostats",
-        "-protocol_whitelist",
-        "file,pipe",
-        "-i",
     ]);
+    args.extend(demuxer_args(input));
+    args.push("-i".into());
     args.push(input.into());
     args
+}
+
+/// Containers the accepted extensions can really hold. Anything else, playlists and
+/// concat scripts above all, would let one file pull others into the output.
+const DEMUXERS: &str = "mov,matroska,avi,mpegts,image2,png_pipe,jpeg_pipe,webp_pipe,\
+                        bmp_pipe,tiff_pipe,apng,webp_anim";
+
+/// What ffmpeg and ffprobe must both be told before they open a user's file.
+pub(crate) fn demuxer_args(input: &Path) -> Vec<OsString> {
+    let mut args = strings(&[
+        "-protocol_whitelist",
+        "file,pipe",
+        "-format_whitelist",
+        DEMUXERS,
+        // A tiny file can declare a picture that would need many gigabytes to decode.
+        "-max_pixels",
+        MAX_PIXELS,
+    ]);
+    // ffmpeg reads an image called `IMG%03d.jpg` as the sequence IMG000, IMG001 and so on.
+    if kind_of(input) == Some(MediaKind::Image) && is_pattern(input) {
+        args.extend(strings(&["-f", "image2", "-pattern_type", "none"]));
+    }
+    args
+}
+
+/// Whether the file name contains `%d`, `%03d` or the like.
+fn is_pattern(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    name.split('%').skip(1).any(|rest| {
+        rest.trim_start_matches(|c: char| c.is_ascii_digit())
+            .starts_with('d')
+    })
 }
 
 pub(crate) fn strings(items: &[&str]) -> Vec<OsString> {
@@ -135,6 +168,12 @@ fn video_codec(format: Format, quality: Quality, hardware: Option<HwEncoder>) ->
         args.extend(strings(&["-movflags", "+faststart"]));
     }
     args
+}
+
+/// The card encoder to use for this output, if any.
+pub(crate) fn hardware_for(format: Format, opts: &JobOptions) -> Option<HwEncoder> {
+    opts.hardware
+        .filter(|_| matches!(format, Format::Mp4 | Format::Mkv))
 }
 
 /// Hardware quality values are chosen to give files of roughly the size x264 does.
@@ -226,7 +265,11 @@ pub fn build_args(input: &Path, output: &Path, format: Format, opts: &JobOptions
             "-map", "0:v:0", "-map", "0:a?", "-sn", "-dn", "-vf",
         ]));
         args.push(video_filter(opts.max_edge).into());
-        args.extend(video_codec(format, opts.quality, opts.hardware));
+        args.extend(video_codec(
+            format,
+            opts.quality,
+            hardware_for(format, opts),
+        ));
     } else {
         args.extend(strings(&["-map", "0:v:0", "-frames:v", "1"]));
         if let Some(filter) = image_filter(format, opts.max_edge) {
