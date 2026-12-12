@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Format, Mode, Quality } from '../api'
+  import type { Format, HwEncoder, Mode, Quality } from '../api'
   import type { Locale } from '../format'
   import { t } from '../i18n'
   import { isStartable, type Job } from '../jobs'
@@ -9,11 +9,12 @@
     settings: Settings
     jobs: Job[]
     locale: Locale
+    encoder: HwEncoder | null
     onchange: (change: Partial<Settings>) => void
     onfolder: () => void
     onstart: () => void
   }
-  let { settings, jobs, locale, onchange, onfolder, onstart }: Props = $props()
+  let { settings, jobs, locale, encoder, onchange, onfolder, onstart }: Props = $props()
 
   const modes: Mode[] = ['compress', 'convert']
   const qualities: Quality[] = ['high', 'balanced', 'small']
@@ -31,6 +32,12 @@
   const badTarget = $derived(
     settings.mode === 'compress' && hasVideo && parseTarget(settings.targetMb) === null,
   )
+  const offerHardware = $derived(
+    encoder !== null && hasVideo && !(settings.mode === 'convert' && settings.videoFormat === 'webm'),
+  )
+  const cardIgnored = $derived(
+    offerHardware && settings.useHardware && settings.mode === 'compress' && !!parseTarget(settings.targetMb),
+  )
   const value = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement).value
 </script>
 
@@ -39,6 +46,19 @@
   {#if hasImage}<p class="note">{t('note.metadata', locale)}</p>{/if}
 
   {#if badTarget}<p class="note bad" role="alert">{t('target.invalid', locale)}</p>{/if}
+
+  {#if cardIgnored}<p class="note">{t('hardware.ignored', locale)}</p>{/if}
+
+  {#if offerHardware}
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={settings.useHardware}
+        onchange={(e) => onchange({ useHardware: e.currentTarget.checked })}
+      />
+      <span>{t('hardware.label', locale)}</span>
+    </label>
+  {/if}
 
   <div class="fields">
     <fieldset>
@@ -126,6 +146,13 @@
     margin: 0;
     color: var(--muted);
     font-size: 0.8125rem;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    cursor: pointer;
   }
   .note.bad {
     color: var(--danger);

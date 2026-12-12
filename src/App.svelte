@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { tauriApi, type Api } from './lib/api'
+  import { tauriApi, type Api, type HwEncoder } from './lib/api'
   import DropZone from './lib/components/DropZone.svelte'
   import Header from './lib/components/Header.svelte'
   import JobList from './lib/components/JobList.svelte'
@@ -18,6 +18,7 @@
   let settings = $state.raw<Settings>(defaultSettings)
   let locale = $state<Locale>((stored('locale') as Locale | null) ?? systemLocale)
   let over = $state(false)
+  let encoder = $state<HwEncoder | null>(null)
   // Starts from the clock so ids stay unique if the page is reloaded.
   let nextId = Date.now()
 
@@ -36,7 +37,7 @@
     const id = nextId++
     jobs = markQueued(jobs, job.path, id)
     try {
-      await api.start(id, job.path, toOptions(settings, job.kind))
+      await api.start(id, job.path, toOptions(settings, job.kind, encoder))
     } catch (error) {
       jobs = applyEvent(jobs, { id, type: 'failed', code: String(error), log: '' })
     }
@@ -58,6 +59,8 @@
   onMount(() => {
     const theme = stored('theme')
     if (theme) document.documentElement.dataset.theme = theme
+    // Without an answer the option simply stays hidden.
+    api.hardware().then((found) => (encoder = found), console.warn)
     const listeners = [
       api.onJob((message) => (jobs = applyEvent(jobs, message))),
       api.onDrop(add, (value) => (over = value)),
@@ -86,6 +89,7 @@
   {settings}
   {jobs}
   {locale}
+  {encoder}
   onchange={(change) => (settings = { ...settings, ...change })}
   onfolder={async () => {
     const folder = await api.pickFolder()

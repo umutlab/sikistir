@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::*;
-use crate::types::{Format, JobOptions, MediaKind, Mode, Quality};
+use crate::types::{Format, HwEncoder, JobOptions, MediaKind, Mode, Quality};
 
 fn opts(mode: Mode, quality: Quality, format: Option<Format>) -> JobOptions {
     JobOptions {
@@ -11,6 +11,7 @@ fn opts(mode: Mode, quality: Quality, format: Option<Format>) -> JobOptions {
         target_bytes: None,
         max_edge: None,
         output_dir: None,
+        hardware: None,
     }
 }
 
@@ -162,4 +163,44 @@ fn two_pass_args_share_a_log() {
     assert!(first.ends_with(&["null".into(), "NUL".into()]));
     assert_eq!(value_of(&second, "-b:a"), "96k");
     assert_eq!(second.last().unwrap(), "out.mp4");
+}
+
+fn with_hardware(encoder: HwEncoder, quality: Quality) -> JobOptions {
+    JobOptions {
+        hardware: Some(encoder),
+        ..opts(Mode::Compress, quality, None)
+    }
+}
+
+#[test]
+fn hardware_encoders_replace_x264() {
+    let a = args(
+        Format::Mp4,
+        &with_hardware(HwEncoder::Nvenc, Quality::Balanced),
+    );
+    assert_eq!(value_of(&a, "-c:v"), "h264_nvenc");
+    assert_eq!(value_of(&a, "-cq"), "29");
+    assert_eq!(value_of(&a, "-b:v"), "0");
+    let a = args(Format::Mkv, &with_hardware(HwEncoder::Qsv, Quality::High));
+    assert_eq!(value_of(&a, "-c:v"), "h264_qsv");
+    assert_eq!(value_of(&a, "-global_quality"), "22");
+    let a = args(Format::Mp4, &with_hardware(HwEncoder::Amf, Quality::Small));
+    assert_eq!(value_of(&a, "-c:v"), "h264_amf");
+    assert_eq!((value_of(&a, "-qp_i"), value_of(&a, "-qp_p")), ("32", "32"));
+    assert_eq!(value_of(&a, "-c:a"), "aac");
+    assert_eq!(value_of(&a, "-pix_fmt"), "yuv420p");
+}
+
+#[test]
+fn hardware_is_ignored_where_it_does_not_apply() {
+    let webm = args(
+        Format::Webm,
+        &with_hardware(HwEncoder::Nvenc, Quality::Balanced),
+    );
+    assert_eq!(value_of(&webm, "-c:v"), "libvpx-vp9");
+    let jpg = args(
+        Format::Jpg,
+        &with_hardware(HwEncoder::Nvenc, Quality::Balanced),
+    );
+    assert_eq!(value_of(&jpg, "-c:v"), "mjpeg");
 }

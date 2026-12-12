@@ -198,8 +198,24 @@ pub fn run_job(
             }
         }
         None => {
+            let mut shown = 0.0_f32;
+            let mut report = |p: f32| {
+                shown = shown.max(p);
+                on_progress(shown);
+            };
             let args = build_args(input, &slot.temp_path, format, opts);
-            run_ffmpeg(tools, args, duration, cancel, on_progress)?;
+            match run_ffmpeg(tools, args, duration, cancel, &mut report) {
+                // The card can refuse a particular video (size, format, busy driver).
+                Err(CoreError::FfmpegFailed { .. }) if opts.hardware.is_some() => {
+                    let software = JobOptions {
+                        hardware: None,
+                        ..opts.clone()
+                    };
+                    let args = build_args(input, &slot.temp_path, format, &software);
+                    run_ffmpeg(tools, args, duration, cancel, &mut report)?;
+                }
+                result => result?,
+            }
         }
     }
 

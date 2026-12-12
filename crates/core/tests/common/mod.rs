@@ -26,6 +26,7 @@ pub fn options(mode: Mode) -> JobOptions {
         target_bytes: None,
         max_edge: None,
         output_dir: None,
+        hardware: None,
     }
 }
 

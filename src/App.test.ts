@@ -5,7 +5,7 @@ import type { Api, FileInfo, JobMessage } from './lib/api'
 
 const kinds: Record<string, FileInfo['kind']> = { mp4: 'video', png: 'image', jpg: 'image' }
 
-function fakeApi() {
+function fakeApi(encoder: 'nvenc' | null = null) {
   let send: (message: JobMessage) => void = () => {}
   let drop: (paths: string[]) => void = () => {}
   const started: { id: number; path: string }[] = []
@@ -21,6 +21,7 @@ function fakeApi() {
     reveal: vi.fn(async () => {}),
     pickFiles: vi.fn(async () => ['film.mp4']),
     pickFolder: vi.fn(async () => 'C:\\out'),
+    hardware: vi.fn(async () => encoder),
     onJob: vi.fn(async (handler) => ((send = handler), () => {})),
     onDrop: vi.fn(async (handler) => ((drop = handler), () => {})),
   }
@@ -111,6 +112,23 @@ describe('App', () => {
     await fireEvent.input(field, { target: { value: '25 MB' } })
     expect(screen.queryByRole('alert')).toBeNull()
     expect(button('Başlat')).not.toHaveProperty('disabled', true)
+  })
+
+  test('the graphics card is offered only when one works, and is off by default', async () => {
+    await withFiles('film.mp4')
+    expect(screen.queryByLabelText(/Ekran kartını kullan/)).toBeNull()
+  })
+
+  test('turning the graphics card on reaches the job', async () => {
+    const fake = fakeApi('nvenc')
+    render(App, { api: fake.api })
+    await waitFor(() => expect(fake.api.onDrop).toHaveBeenCalled())
+    fake.drop(['film.mp4'])
+    const box = await screen.findByLabelText(/Ekran kartını kullan/)
+    expect((box as HTMLInputElement).checked).toBe(false)
+    await fireEvent.click(box)
+    await fireEvent.click(button('Başlat'))
+    expect(fake.api.start).toHaveBeenCalledWith(expect.any(Number), 'film.mp4', expect.objectContaining({ hardware: 'nvenc' }))
   })
 
   test('warns that PNG shrinks little and metadata may be lost', async () => {

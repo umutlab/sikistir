@@ -1,9 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use sikistir_core::hardware::detect;
 use sikistir_core::presets::kind_of;
+use sikistir_core::probe::Tools;
 use sikistir_core::queue::{JobId, Queue};
-use sikistir_core::types::{JobOptions, MediaKind};
+use sikistir_core::types::{HwEncoder, JobOptions, MediaKind};
 use tauri::State;
 
 #[derive(Debug, Serialize)]
@@ -64,6 +66,15 @@ pub fn start(
     Ok(())
 }
 
+/// Trial encodes take a moment, so they run off the interface thread.
+#[tauri::command]
+pub async fn hardware_encoder(tools: State<'_, Tools>) -> Result<Option<HwEncoder>, &'static str> {
+    let tools = tools.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || detect(&tools))
+        .await
+        .map_err(|_| "io")
+}
+
 #[tauri::command]
 pub fn cancel(queue: State<'_, Queue>, id: JobId) {
     queue.cancel(id);
@@ -83,6 +94,7 @@ mod tests {
             target_bytes: None,
             max_edge: None,
             output_dir,
+            hardware: None,
         }
     }
 

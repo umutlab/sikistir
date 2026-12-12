@@ -9,6 +9,8 @@ export type Mode = 'compress' | 'convert'
 export type Quality = 'high' | 'balanced' | 'small'
 export type Format = 'mp4' | 'webm' | 'mkv' | 'jpg' | 'png' | 'webp' | 'avif'
 
+export type HwEncoder = 'nvenc' | 'amf' | 'qsv'
+
 export type Options = {
   mode: Mode
   quality: Quality
@@ -16,6 +18,7 @@ export type Options = {
   targetBytes?: number
   maxEdge?: number
   outputDir?: string
+  hardware?: HwEncoder
 }
 
 export type FileInfo = {
@@ -41,6 +44,8 @@ export type Api = {
   reveal(path: string): Promise<void>
   pickFiles(): Promise<string[]>
   pickFolder(): Promise<string | null>
+  /** The graphics card encoder that works here, if any. */
+  hardware(): Promise<HwEncoder | null>
   onJob(handler: (message: JobMessage) => void): Promise<UnlistenFn>
   onDrop(handler: (paths: string[]) => void, hover: (over: boolean) => void): Promise<UnlistenFn>
 }
@@ -52,6 +57,7 @@ export const tauriApi: Api = {
   reveal: (path) => revealItemInDir(path),
   pickFiles: async () => (await open({ multiple: true })) ?? [],
   pickFolder: () => open({ directory: true }),
+  hardware: () => invoke('hardware_encoder'),
   onJob: (handler) => listen<JobMessage>('job', (event) => handler(event.payload)),
   onDrop: (handler, hover) =>
     getCurrentWindow().onDragDropEvent(({ payload }) => {

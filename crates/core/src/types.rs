@@ -57,6 +57,15 @@ impl Format {
     }
 }
 
+/// H.264 encoders built into graphics hardware.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HwEncoder {
+    Nvenc,
+    Amf,
+    Qsv,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JobOptions {
@@ -70,6 +79,9 @@ pub struct JobOptions {
     pub max_edge: Option<u32>,
     #[serde(default)]
     pub output_dir: Option<PathBuf>,
+    /// Set only when the user asked for graphics card encoding.
+    #[serde(default)]
+    pub hardware: Option<HwEncoder>,
 }
 
 #[derive(Debug, thiserror::Error)]

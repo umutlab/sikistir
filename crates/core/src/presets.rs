@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use crate::bitrate::AUDIO_KBPS;
-use crate::types::{CoreError, Format, JobOptions, MediaKind, Mode, Quality};
+use crate::types::{CoreError, Format, HwEncoder, JobOptions, MediaKind, Mode, Quality};
 
 const VIDEO_INPUTS: [&str; 5] = ["mp4", "mov", "mkv", "avi", "webm"];
 const IMAGE_INPUTS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff"];
@@ -99,7 +99,7 @@ fn image_filter(format: Format, max_edge: Option<u32>) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(","))
 }
 
-fn video_codec(format: Format, quality: Quality) -> Vec<OsString> {
+fn video_codec(format: Format, quality: Quality, hardware: Option<HwEncoder>) -> Vec<OsString> {
     if format == Format::Webm {
         let crf = pick(quality, ["28", "34", "40"]);
         return strings(&[
@@ -122,24 +122,65 @@ fn video_codec(format: Format, quality: Quality) -> Vec<OsString> {
             pick(quality, ["160k", "112k", "80k"]),
         ]);
     }
-    let mut args = strings(&[
-        "-c:v",
-        "libx264",
-        "-preset",
-        "medium",
-        "-crf",
-        pick(quality, ["20", "26", "32"]),
+    let mut args = h264(quality, hardware);
+    args.extend(strings(&[
         "-pix_fmt",
         "yuv420p",
         "-c:a",
         "aac",
         "-b:a",
         pick(quality, ["192k", "128k", "96k"]),
-    ]);
+    ]));
     if format == Format::Mp4 {
         args.extend(strings(&["-movflags", "+faststart"]));
     }
     args
+}
+
+/// Hardware quality values are chosen to give files of roughly the size x264 does.
+fn h264(quality: Quality, hardware: Option<HwEncoder>) -> Vec<OsString> {
+    match hardware {
+        None => strings(&[
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            pick(quality, ["20", "26", "32"]),
+        ]),
+        Some(HwEncoder::Nvenc) => {
+            let cq = pick(quality, ["23", "29", "35"]);
+            strings(&[
+                "-c:v",
+                "h264_nvenc",
+                "-preset",
+                "p5",
+                "-rc",
+                "vbr",
+                "-cq",
+                cq,
+                "-b:v",
+                "0",
+            ])
+        }
+        Some(HwEncoder::Qsv) => {
+            let level = pick(quality, ["22", "27", "32"]);
+            strings(&[
+                "-c:v",
+                "h264_qsv",
+                "-preset",
+                "medium",
+                "-global_quality",
+                level,
+            ])
+        }
+        Some(HwEncoder::Amf) => {
+            let qp = pick(quality, ["20", "26", "32"]);
+            strings(&[
+                "-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", qp, "-qp_p", qp,
+            ])
+        }
+    }
 }
 
 fn image_codec(format: Format, quality: Quality) -> Vec<OsString> {
@@ -185,7 +226,7 @@ pub fn build_args(input: &Path, output: &Path, format: Format, opts: &JobOptions
             "-map", "0:v:0", "-map", "0:a?", "-sn", "-dn", "-vf",
         ]));
         args.push(video_filter(opts.max_edge).into());
-        args.extend(video_codec(format, opts.quality));
+        args.extend(video_codec(format, opts.quality, opts.hardware));
     } else {
         args.extend(strings(&["-map", "0:v:0", "-frames:v", "1"]));
         if let Some(filter) = image_filter(format, opts.max_edge) {

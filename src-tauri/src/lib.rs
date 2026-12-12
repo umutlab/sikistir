@@ -43,13 +43,16 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
-            app.manage(queue(app.handle().clone(), closing, bundled_tools()?));
+            let tools = bundled_tools()?;
+            app.manage(queue(app.handle().clone(), closing, tools.clone()));
+            app.manage(tools);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::inspect,
             commands::start,
-            commands::cancel
+            commands::cancel,
+            commands::hardware_encoder
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -1,4 +1,4 @@
-import type { Format, Kind, Mode, Options, Quality } from './api'
+import type { Format, HwEncoder, Kind, Mode, Options, Quality } from './api'
 
 export type Settings = {
   mode: Mode
@@ -8,6 +8,7 @@ export type Settings = {
   targetMb: string
   maxEdge: number
   outputDir: string | null
+  useHardware: boolean
 }
 
 export const defaultSettings: Settings = {
@@ -18,6 +19,7 @@ export const defaultSettings: Settings = {
   targetMb: '',
   maxEdge: 0,
   outputDir: null,
+  useHardware: false,
 }
 
 /** Bytes for "25", "2,5 MB" and the like; undefined when empty, null when unusable. */
@@ -27,7 +29,7 @@ export function parseTarget(text: string): number | null | undefined {
   return Number.isFinite(megabytes) && megabytes > 0 ? Math.round(megabytes * 1_000_000) : null
 }
 
-export function toOptions(settings: Settings, kind: Kind): Options {
+export function toOptions(settings: Settings, kind: Kind, encoder: HwEncoder | null = null): Options {
   const { mode, quality, maxEdge, outputDir } = settings
   const options: Options = { mode, quality }
   if (mode === 'convert') {
@@ -36,6 +38,9 @@ export function toOptions(settings: Settings, kind: Kind): Options {
     const bytes = parseTarget(settings.targetMb)
     if (bytes) options.targetBytes = bytes
   }
+  // A target size needs the processor's two passes, and WebM has no card encoder here.
+  const usable = kind === 'video' && options.targetBytes === undefined && options.format !== 'webm'
+  if (settings.useHardware && encoder && usable) options.hardware = encoder
   if (maxEdge > 0) options.maxEdge = maxEdge
   if (outputDir) options.outputDir = outputDir
   return options

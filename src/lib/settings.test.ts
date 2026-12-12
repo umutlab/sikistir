@@ -24,6 +24,23 @@ describe('toOptions', () => {
   })
 })
 
+describe('graphics card encoding', () => {
+  const on = { ...defaultSettings, useHardware: true }
+
+  test('is off unless the user turns it on', () => {
+    expect(toOptions(defaultSettings, 'video', 'nvenc').hardware).toBeUndefined()
+    expect(toOptions(on, 'video', 'nvenc').hardware).toBe('nvenc')
+  })
+
+  test('applies only where it can be used', () => {
+    expect(toOptions(on, 'video', null).hardware).toBeUndefined()
+    expect(toOptions(on, 'image', 'nvenc').hardware).toBeUndefined()
+    expect(toOptions({ ...on, targetMb: '25' }, 'video', 'nvenc').hardware).toBeUndefined()
+    expect(toOptions({ ...on, mode: 'convert', videoFormat: 'webm' }, 'video', 'nvenc').hardware).toBeUndefined()
+    expect(toOptions({ ...on, mode: 'convert', videoFormat: 'mkv' }, 'video', 'amf').hardware).toBe('amf')
+  })
+})
+
 describe('parseTarget', () => {
   test('accepts a unit and either decimal mark', () => {
     for (const text of ['25', '25 MB', '25mb', ' 25 Mb ']) expect(parseTarget(text)).toBe(25_000_000)
