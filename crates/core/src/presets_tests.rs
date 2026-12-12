@@ -107,3 +107,19 @@ fn max_edge_never_upscales() {
     let vf = value_of(&a, "-vf");
     assert!(vf.contains("min(1920,iw)") && vf.contains("force_original_aspect_ratio=decrease"), "{vf}");
 }
+
+#[test]
+fn two_pass_args_share_a_log() {
+    let [first, second] = two_pass_args(
+        Path::new("in.mp4"), Path::new("out.mp4"), 900, Path::new("log"), true, None,
+    )
+    .map(|p| p.into_iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>());
+    assert_eq!(value_of(&first, "-pass"), "1");
+    assert_eq!(value_of(&second, "-pass"), "2");
+    assert_eq!(value_of(&first, "-passlogfile"), value_of(&second, "-passlogfile"));
+    assert_eq!(value_of(&second, "-b:v"), "900k");
+    assert!(first.contains(&"-an".into()));
+    assert!(first.ends_with(&["null".into(), "NUL".into()]));
+    assert_eq!(value_of(&second, "-b:a"), "96k");
+    assert_eq!(second.last().unwrap(), "out.mp4");
+}

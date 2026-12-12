@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
+use crate::bitrate::AUDIO_KBPS;
 use crate::types::{CoreError, Format, JobOptions, MediaKind, Mode, Quality};
 
 const VIDEO_INPUTS: [&str; 5] = ["mp4", "mov", "mkv", "avi", "webm"];
@@ -132,6 +133,36 @@ pub fn build_args(input: &Path, output: &Path, format: Format, opts: &JobOptions
     }
     args.push(output.into());
     args
+}
+
+/// The two x264 passes used to hit a target size. The first one writes no file.
+pub fn two_pass_args(
+    input: &Path,
+    output: &Path,
+    kbps: u32,
+    passlog: &Path,
+    has_audio: bool,
+    max_edge: Option<u32>,
+) -> [Vec<OsString>; 2] {
+    let pass = |number: &str| {
+        let mut args = input_args(input);
+        args.extend(strings(&["-map", "0:v:0", "-sn", "-dn", "-vf"]));
+        args.push(video_filter(max_edge).into());
+        args.extend(strings(&["-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p"]));
+        args.extend(strings(&["-b:v", &format!("{kbps}k"), "-pass", number, "-passlogfile"]));
+        args.push(passlog.into());
+        args
+    };
+    let mut first = pass("1");
+    first.extend(strings(&["-an", "-f", "null", "NUL"]));
+    let mut second = pass("2");
+    if has_audio {
+        let audio = format!("{AUDIO_KBPS}k");
+        second.extend(strings(&["-map", "0:a:0", "-c:a", "aac", "-b:a", &audio]));
+    }
+    second.extend(strings(&["-movflags", "+faststart"]));
+    second.push(output.into());
+    [first, second]
 }
 
 #[cfg(test)]
