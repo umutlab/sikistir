@@ -4,7 +4,14 @@ use super::*;
 use crate::types::{Format, JobOptions, MediaKind, Mode, Quality};
 
 fn opts(mode: Mode, quality: Quality, format: Option<Format>) -> JobOptions {
-    JobOptions { mode, quality, format, target_bytes: None, max_edge: None, output_dir: None }
+    JobOptions {
+        mode,
+        quality,
+        format,
+        target_bytes: None,
+        max_edge: None,
+        output_dir: None,
+    }
 }
 
 fn args(format: Format, o: &JobOptions) -> Vec<String> {
@@ -15,7 +22,10 @@ fn args(format: Format, o: &JobOptions) -> Vec<String> {
 }
 
 fn value_of<'a>(a: &'a [String], flag: &str) -> &'a str {
-    let i = a.iter().position(|x| x == flag).unwrap_or_else(|| panic!("{flag} missing in {a:?}"));
+    let i = a
+        .iter()
+        .position(|x| x == flag)
+        .unwrap_or_else(|| panic!("{flag} missing in {a:?}"));
     &a[i + 1]
 }
 
@@ -30,7 +40,10 @@ fn kind_of_is_case_insensitive() {
 #[test]
 fn compress_keeps_supported_format() {
     let o = opts(Mode::Compress, Quality::Balanced, None);
-    assert_eq!(output_format(Path::new("x.webm"), &o).unwrap(), Format::Webm);
+    assert_eq!(
+        output_format(Path::new("x.webm"), &o).unwrap(),
+        Format::Webm
+    );
     assert_eq!(output_format(Path::new("x.mov"), &o).unwrap(), Format::Mp4);
     assert_eq!(output_format(Path::new("x.bmp"), &o).unwrap(), Format::Jpg);
     assert_eq!(output_format(Path::new("x.jpeg"), &o).unwrap(), Format::Jpg);
@@ -46,9 +59,15 @@ fn target_size_forces_mp4() {
 #[test]
 fn convert_rejects_cross_kind() {
     let o = opts(Mode::Convert, Quality::Balanced, Some(Format::Mp4));
-    assert!(matches!(output_format(Path::new("x.png"), &o), Err(CoreError::Unsupported)));
+    assert!(matches!(
+        output_format(Path::new("x.png"), &o),
+        Err(CoreError::Unsupported)
+    ));
     let none = opts(Mode::Convert, Quality::Balanced, None);
-    assert!(matches!(output_format(Path::new("x.png"), &none), Err(CoreError::Unsupported)));
+    assert!(matches!(
+        output_format(Path::new("x.png"), &none),
+        Err(CoreError::Unsupported)
+    ));
 }
 
 #[test]
@@ -85,7 +104,10 @@ fn quality_table() {
         (Format::Avif, "-crf", ["22", "30", "40"]),
     ];
     for (format, flag, values) in table {
-        for (q, v) in [Quality::High, Quality::Balanced, Quality::Small].into_iter().zip(values) {
+        for (q, v) in [Quality::High, Quality::Balanced, Quality::Small]
+            .into_iter()
+            .zip(values)
+        {
             let a = args(format, &opts(Mode::Compress, q, None));
             assert_eq!(value_of(&a, flag), v, "{format:?} {q:?}");
         }
@@ -94,7 +116,10 @@ fn quality_table() {
 
 #[test]
 fn jpg_flattens_on_white() {
-    let a = args(Format::Jpg, &opts(Mode::Convert, Quality::Balanced, Some(Format::Jpg)));
+    let a = args(
+        Format::Jpg,
+        &opts(Mode::Convert, Quality::Balanced, Some(Format::Jpg)),
+    );
     let vf = value_of(&a, "-vf");
     assert!(vf.contains("c=white") && vf.contains("overlay"), "{vf}");
 }
@@ -105,18 +130,33 @@ fn max_edge_never_upscales() {
     o.max_edge = Some(1920);
     let a = args(Format::Webp, &o);
     let vf = value_of(&a, "-vf");
-    assert!(vf.contains("min(1920,iw)") && vf.contains("force_original_aspect_ratio=decrease"), "{vf}");
+    assert!(
+        vf.contains("min(1920,iw)") && vf.contains("force_original_aspect_ratio=decrease"),
+        "{vf}"
+    );
 }
 
 #[test]
 fn two_pass_args_share_a_log() {
     let [first, second] = two_pass_args(
-        Path::new("in.mp4"), Path::new("out.mp4"), 900, Path::new("log"), true, None,
+        Path::new("in.mp4"),
+        Path::new("out.mp4"),
+        900,
+        Path::new("log"),
+        true,
+        None,
     )
-    .map(|p| p.into_iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>());
+    .map(|p| {
+        p.into_iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+    });
     assert_eq!(value_of(&first, "-pass"), "1");
     assert_eq!(value_of(&second, "-pass"), "2");
-    assert_eq!(value_of(&first, "-passlogfile"), value_of(&second, "-passlogfile"));
+    assert_eq!(
+        value_of(&first, "-passlogfile"),
+        value_of(&second, "-passlogfile")
+    );
     assert_eq!(value_of(&second, "-b:v"), "900k");
     assert!(first.contains(&"-an".into()));
     assert!(first.ends_with(&["null".into(), "NUL".into()]));

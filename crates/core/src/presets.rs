@@ -29,7 +29,10 @@ pub fn kind_of(path: &Path) -> Option<MediaKind> {
 pub fn output_format(input: &Path, opts: &JobOptions) -> Result<Format, CoreError> {
     let kind = kind_of(input).ok_or(CoreError::Unsupported)?;
     if opts.mode == Mode::Convert {
-        return opts.format.filter(|f| f.kind() == kind).ok_or(CoreError::Unsupported);
+        return opts
+            .format
+            .filter(|f| f.kind() == kind)
+            .ok_or(CoreError::Unsupported);
     }
     if kind == MediaKind::Video && opts.target_bytes.is_some() {
         return Ok(Format::Mp4);
@@ -47,8 +50,15 @@ pub fn output_format(input: &Path, opts: &JobOptions) -> Result<Format, CoreErro
 /// Arguments that come before the output-specific part of every run.
 pub(crate) fn input_args(input: &Path) -> Vec<OsString> {
     let mut args = strings(&[
-        "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats",
-        "-protocol_whitelist", "file,pipe", "-i",
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-progress",
+        "pipe:1",
+        "-nostats",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
     ]);
     args.push(input.into());
     args
@@ -68,7 +78,9 @@ fn pick<T>(quality: Quality, table: [T; 3]) -> T {
 }
 
 fn shrink(max_edge: u32) -> String {
-    format!("scale=w='min({max_edge},iw)':h='min({max_edge},ih)':force_original_aspect_ratio=decrease")
+    format!(
+        "scale=w='min({max_edge},iw)':h='min({max_edge},ih)':force_original_aspect_ratio=decrease"
+    )
 }
 
 pub(crate) fn video_filter(max_edge: Option<u32>) -> String {
@@ -80,7 +92,10 @@ pub(crate) fn video_filter(max_edge: Option<u32>) -> String {
 
 fn image_filter(format: Format, max_edge: Option<u32>) -> Option<String> {
     let flatten = matches!(format, Format::Jpg | Format::Avif).then(|| FLATTEN.to_string());
-    let parts: Vec<String> = [max_edge.map(shrink), flatten].into_iter().flatten().collect();
+    let parts: Vec<String> = [max_edge.map(shrink), flatten]
+        .into_iter()
+        .flatten()
+        .collect();
     (!parts.is_empty()).then(|| parts.join(","))
 }
 
@@ -88,13 +103,35 @@ fn video_codec(format: Format, quality: Quality) -> Vec<OsString> {
     if format == Format::Webm {
         let crf = pick(quality, ["28", "34", "40"]);
         return strings(&[
-            "-c:v", "libvpx-vp9", "-crf", crf, "-b:v", "0", "-row-mt", "1",
-            "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", pick(quality, ["160k", "112k", "80k"]),
+            "-c:v",
+            "libvpx-vp9",
+            "-crf",
+            crf,
+            "-b:v",
+            "0",
+            "-row-mt",
+            "1",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "libopus",
+            "-b:a",
+            pick(quality, ["160k", "112k", "80k"]),
         ]);
     }
     let mut args = strings(&[
-        "-c:v", "libx264", "-preset", "medium", "-crf", pick(quality, ["20", "26", "32"]),
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", pick(quality, ["192k", "128k", "96k"]),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "medium",
+        "-crf",
+        pick(quality, ["20", "26", "32"]),
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        pick(quality, ["192k", "128k", "96k"]),
     ]);
     if format == Format::Mp4 {
         args.extend(strings(&["-movflags", "+faststart"]));
@@ -105,14 +142,35 @@ fn video_codec(format: Format, quality: Quality) -> Vec<OsString> {
 fn image_codec(format: Format, quality: Quality) -> Vec<OsString> {
     match format {
         Format::Jpg => strings(&[
-            "-c:v", "mjpeg", "-q:v", pick(quality, ["3", "5", "10"]), "-pix_fmt", "yuvj420p",
-            "-update", "1",
+            "-c:v",
+            "mjpeg",
+            "-q:v",
+            pick(quality, ["3", "5", "10"]),
+            "-pix_fmt",
+            "yuvj420p",
+            "-update",
+            "1",
         ]),
         Format::Png => strings(&["-c:v", "png", "-compression_level", "9", "-update", "1"]),
-        Format::Webp => strings(&["-c:v", "libwebp", "-quality", pick(quality, ["90", "80", "60"])]),
+        Format::Webp => strings(&[
+            "-c:v",
+            "libwebp",
+            "-quality",
+            pick(quality, ["90", "80", "60"]),
+        ]),
         _ => strings(&[
-            "-c:v", "libaom-av1", "-still-picture", "1", "-cpu-used", "6",
-            "-crf", pick(quality, ["22", "30", "40"]), "-b:v", "0", "-pix_fmt", "yuv420p",
+            "-c:v",
+            "libaom-av1",
+            "-still-picture",
+            "1",
+            "-cpu-used",
+            "6",
+            "-crf",
+            pick(quality, ["22", "30", "40"]),
+            "-b:v",
+            "0",
+            "-pix_fmt",
+            "yuv420p",
         ]),
     }
 }
@@ -120,7 +178,9 @@ fn image_codec(format: Format, quality: Quality) -> Vec<OsString> {
 pub fn build_args(input: &Path, output: &Path, format: Format, opts: &JobOptions) -> Vec<OsString> {
     let mut args = input_args(input);
     if format.kind() == MediaKind::Video {
-        args.extend(strings(&["-map", "0:v:0", "-map", "0:a?", "-sn", "-dn", "-vf"]));
+        args.extend(strings(&[
+            "-map", "0:v:0", "-map", "0:a?", "-sn", "-dn", "-vf",
+        ]));
         args.push(video_filter(opts.max_edge).into());
         args.extend(video_codec(format, opts.quality));
     } else {
@@ -148,8 +208,16 @@ pub fn two_pass_args(
         let mut args = input_args(input);
         args.extend(strings(&["-map", "0:v:0", "-sn", "-dn", "-vf"]));
         args.push(video_filter(max_edge).into());
-        args.extend(strings(&["-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p"]));
-        args.extend(strings(&["-b:v", &format!("{kbps}k"), "-pass", number, "-passlogfile"]));
+        args.extend(strings(&[
+            "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
+        ]));
+        args.extend(strings(&[
+            "-b:v",
+            &format!("{kbps}k"),
+            "-pass",
+            number,
+            "-passlogfile",
+        ]));
         args.push(passlog.into());
         args
     };

@@ -13,18 +13,32 @@ use sikistir_core::types::{CoreError, Format, JobOptions, Mode};
 use tempfile::tempdir;
 
 fn run(input: &Path, opts: &JobOptions) -> Result<Outcome, CoreError> {
-    run_job(&tools(), &Reservations::default(), input, opts, &CancelToken::default(), &mut |_| {})
+    run_job(
+        &tools(),
+        &Reservations::default(),
+        input,
+        opts,
+        &CancelToken::default(),
+        &mut |_| {},
+    )
 }
 
 fn saved(result: Result<Outcome, CoreError>) -> (PathBuf, u64, u64) {
     match result {
-        Ok(Outcome::Saved { path, before, after }) => (path, before, after),
+        Ok(Outcome::Saved {
+            path,
+            before,
+            after,
+        }) => (path, before, after),
         other => panic!("expected a saved file, got {other:?}"),
     }
 }
 
 fn convert_to(format: Format) -> JobOptions {
-    JobOptions { format: Some(format), ..options(Mode::Convert) }
+    JobOptions {
+        format: Some(format),
+        ..options(Mode::Convert)
+    }
 }
 
 #[test]
@@ -89,7 +103,10 @@ fn target_size_is_respected() {
     let dir = tempdir().unwrap();
     let input = dir.path().join("v.mp4");
     video(&input, "640x360", 4, true);
-    let opts = JobOptions { target_bytes: Some(300_000), ..options(Mode::Compress) };
+    let opts = JobOptions {
+        target_bytes: Some(300_000),
+        ..options(Mode::Compress)
+    };
     let (_, _, after) = saved(run(&input, &opts));
     assert!(after <= 300_000, "{after}");
     assert_eq!(files_in(dir.path()), ["v-kucuk.mp4", "v.mp4"]);
@@ -108,7 +125,11 @@ fn transparent_png_to_jpg_is_white() {
         .output()
         .unwrap()
         .stdout;
-    assert!(raw.len() >= 3 && raw.iter().all(|&c| c > 240), "{:?}", &raw[..3]);
+    assert!(
+        raw.len() >= 3 && raw.iter().all(|&c| c > 240),
+        "{:?}",
+        &raw[..3]
+    );
 }
 
 #[test]
@@ -127,7 +148,10 @@ fn corrupt_file_is_unreadable() {
     let dir = tempdir().unwrap();
     let input = dir.path().join("broken.mp4");
     fs::write(&input, b"not a video").unwrap();
-    assert!(matches!(run(&input, &options(Mode::Compress)), Err(CoreError::Unreadable)));
+    assert!(matches!(
+        run(&input, &options(Mode::Compress)),
+        Err(CoreError::Unreadable)
+    ));
     assert_eq!(files_in(dir.path()), ["broken.mp4"]);
 }
 
@@ -165,5 +189,8 @@ fn playlist_cannot_reach_network() {
     );
     fs::write(&input, playlist).unwrap();
     assert!(run(&input, &options(Mode::Compress)).is_err());
-    assert!(server.accept().is_err(), "ffmpeg opened a network connection");
+    assert!(
+        server.accept().is_err(),
+        "ffmpeg opened a network connection"
+    );
 }

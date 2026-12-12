@@ -12,7 +12,10 @@ pub struct ProgressParser {
 
 impl ProgressParser {
     pub fn new(duration_secs: Option<f64>) -> Self {
-        Self { duration_secs, percent: 0.0 }
+        Self {
+            duration_secs,
+            percent: 0.0,
+        }
     }
 
     /// Returns a value at the end of each block, which `progress=` closes.
@@ -32,7 +35,10 @@ impl ProgressParser {
                 if done {
                     self.percent = 100.0;
                 }
-                Some(Progress { percent: self.percent, done })
+                Some(Progress {
+                    percent: self.percent,
+                    done,
+                })
             }
             _ => None,
         }
@@ -51,7 +57,13 @@ mod tests {
     fn reports_share_of_duration() {
         let mut p = ProgressParser::new(Some(60.0));
         let got = feed(&mut p, &["out_time_us=30000000", "progress=continue"]).unwrap();
-        assert_eq!(got, Progress { percent: 50.0, done: false });
+        assert_eq!(
+            got,
+            Progress {
+                percent: 50.0,
+                done: false
+            }
+        );
     }
 
     #[test]
@@ -67,6 +79,12 @@ mod tests {
     fn end_means_done() {
         let mut p = ProgressParser::new(None);
         let got = feed(&mut p, &["progress=end"]).unwrap();
-        assert_eq!(got, Progress { percent: 100.0, done: true });
+        assert_eq!(
+            got,
+            Progress {
+                percent: 100.0,
+                done: true
+            }
+        );
     }
 }

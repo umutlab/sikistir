@@ -18,7 +18,9 @@ fn name(path: &Path) -> String {
 fn compress_suffix() {
     let dir = tempdir().unwrap();
     let input = file(dir.path(), "foto.jpg", 10);
-    let slot = Reservations::default().reserve(&input, Format::Jpg, Mode::Compress, None).unwrap();
+    let slot = Reservations::default()
+        .reserve(&input, Format::Jpg, Mode::Compress, None)
+        .unwrap();
     assert_eq!(name(&slot.final_path), "foto-kucuk.jpg");
     assert_eq!(name(&slot.temp_path), "foto-kucuk.part.jpg");
 }
@@ -27,7 +29,9 @@ fn compress_suffix() {
 fn convert_never_targets_input() {
     let dir = tempdir().unwrap();
     let input = file(dir.path(), "a.jpg", 10);
-    let slot = Reservations::default().reserve(&input, Format::Jpg, Mode::Convert, None).unwrap();
+    let slot = Reservations::default()
+        .reserve(&input, Format::Jpg, Mode::Convert, None)
+        .unwrap();
     assert_eq!(name(&slot.final_path), "a (2).jpg");
 }
 
@@ -49,18 +53,26 @@ fn concurrent_reservations_differ_and_are_released() {
     let jpg = file(dir.path(), "a.jpg", 10);
     let png = file(dir.path(), "a.png", 10);
     let all = Reservations::default();
-    let first = all.reserve(&jpg, Format::Webp, Mode::Convert, None).unwrap();
-    let second = all.reserve(&png, Format::Webp, Mode::Convert, None).unwrap();
+    let first = all
+        .reserve(&jpg, Format::Webp, Mode::Convert, None)
+        .unwrap();
+    let second = all
+        .reserve(&png, Format::Webp, Mode::Convert, None)
+        .unwrap();
     assert_eq!(name(&first.final_path), "a.webp");
     assert_eq!(name(&second.final_path), "a (2).webp");
     drop(first);
-    let third = all.reserve(&jpg, Format::Webp, Mode::Convert, None).unwrap();
+    let third = all
+        .reserve(&jpg, Format::Webp, Mode::Convert, None)
+        .unwrap();
     assert_eq!(name(&third.final_path), "a.webp");
 }
 
 fn written(dir: &Path, mode: Mode, output_len: usize) -> (OutputSlot, PathBuf) {
     let input = file(dir, "v.mp4", 100);
-    let slot = Reservations::default().reserve(&input, Format::Mp4, mode, None).unwrap();
+    let slot = Reservations::default()
+        .reserve(&input, Format::Mp4, mode, None)
+        .unwrap();
     fs::write(&slot.temp_path, vec![1u8; output_len]).unwrap();
     let temp = slot.temp_path.clone();
     (slot, temp)
@@ -71,7 +83,10 @@ fn compress_bigger_result_discarded() {
     let dir = tempdir().unwrap();
     let (slot, temp) = written(dir.path(), Mode::Compress, 200);
     let final_path = slot.final_path.clone();
-    assert_eq!(commit(slot, 100, Mode::Compress).unwrap(), Committed::NotSmaller);
+    assert_eq!(
+        commit(slot, 100, Mode::Compress).unwrap(),
+        Committed::NotSmaller
+    );
     assert!(!temp.exists() && !final_path.exists());
 }
 
@@ -81,7 +96,13 @@ fn convert_bigger_result_kept() {
     let (slot, temp) = written(dir.path(), Mode::Convert, 200);
     let path = slot.final_path.clone();
     let got = commit(slot, 100, Mode::Convert).unwrap();
-    assert_eq!(got, Committed::Saved { path: path.clone(), bytes: 200 });
+    assert_eq!(
+        got,
+        Committed::Saved {
+            path: path.clone(),
+            bytes: 200
+        }
+    );
     assert!(path.exists() && !temp.exists());
 }
 

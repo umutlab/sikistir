@@ -31,7 +31,11 @@ impl CancelToken {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    Saved { path: PathBuf, before: u64, after: u64 },
+    Saved {
+        path: PathBuf,
+        before: u64,
+        after: u64,
+    },
     NotSmaller,
 }
 
@@ -52,7 +56,9 @@ fn run_ffmpeg(
         .stderr(Stdio::piped())
         .spawn()?;
     let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
-        return Err(CoreError::Io(std::io::Error::other("ffmpeg pipes are missing")));
+        return Err(CoreError::Io(std::io::Error::other(
+            "ffmpeg pipes are missing",
+        )));
     };
     let (send, lines) = mpsc::channel();
     let reader = thread::spawn(move || {
@@ -88,7 +94,9 @@ fn run_ffmpeg(
         return Err(CoreError::Cancelled);
     }
     if !status.success() {
-        return Err(CoreError::FfmpegFailed { log: log.join().unwrap_or_default() });
+        return Err(CoreError::FfmpegFailed {
+            log: log.join().unwrap_or_default(),
+        });
     }
     Ok(())
 }
@@ -137,10 +145,18 @@ pub fn run_job(
     let info = probe(tools, input)?;
     let is_video = format.kind() == MediaKind::Video;
     let duration = info.duration_secs.filter(|_| is_video);
-    let target = opts.target_bytes.filter(|_| is_video && opts.mode == Mode::Compress);
+    let target = opts
+        .target_bytes
+        .filter(|_| is_video && opts.mode == Mode::Compress);
     // Check the target before reserving a name or starting ffmpeg.
     let kbps = target
-        .map(|bytes| video_kbps(bytes, duration.ok_or(CoreError::NoDuration)?, info.has_audio))
+        .map(|bytes| {
+            video_kbps(
+                bytes,
+                duration.ok_or(CoreError::NoDuration)?,
+                info.has_audio,
+            )
+        })
         .transpose()?;
     let slot = reservations.reserve(input, format, opts.mode, opts.output_dir.as_deref())?;
 
@@ -155,8 +171,12 @@ pub fn run_job(
                 info.has_audio,
                 opts.max_edge,
             );
-            run_ffmpeg(tools, first, duration, cancel, &mut |p| on_progress(p / 2.0))?;
-            run_ffmpeg(tools, second, duration, cancel, &mut |p| on_progress(50.0 + p / 2.0))?;
+            run_ffmpeg(tools, first, duration, cancel, &mut |p| {
+                on_progress(p / 2.0)
+            })?;
+            run_ffmpeg(tools, second, duration, cancel, &mut |p| {
+                on_progress(50.0 + p / 2.0)
+            })?;
         }
         None => {
             let args = build_args(input, &slot.temp_path, format, opts);
@@ -165,7 +185,11 @@ pub fn run_job(
     }
 
     Ok(match commit(slot, info.bytes, opts.mode)? {
-        Committed::Saved { path, bytes } => Outcome::Saved { path, before: info.bytes, after: bytes },
+        Committed::Saved { path, bytes } => Outcome::Saved {
+            path,
+            before: info.bytes,
+            after: bytes,
+        },
         Committed::NotSmaller => Outcome::NotSmaller,
     })
 }

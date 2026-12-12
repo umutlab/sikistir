@@ -41,13 +41,19 @@ fn key(path: &Path) -> String {
 }
 
 fn numbered(stem: &str, n: u32) -> String {
-    if n == 1 { stem.to_string() } else { format!("{stem} ({n})") }
+    if n == 1 {
+        stem.to_string()
+    } else {
+        format!("{stem} ({n})")
+    }
 }
 
 impl Reservations {
     fn names(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
         // The set stays valid even if a holder panicked.
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn reserve(
@@ -57,7 +63,11 @@ impl Reservations {
         mode: Mode,
         dir: Option<&Path>,
     ) -> Result<OutputSlot, CoreError> {
-        let mut stem = input.file_stem().ok_or(CoreError::Unsupported)?.to_string_lossy().into_owned();
+        let mut stem = input
+            .file_stem()
+            .ok_or(CoreError::Unsupported)?
+            .to_string_lossy()
+            .into_owned();
         if mode == Mode::Compress {
             stem.push_str("-kucuk");
         }
@@ -100,7 +110,8 @@ fn publish(from: &Path, to: &Path) -> std::io::Result<()> {
         // FAT32 and some network drives have no hard links.
         Err(_) => {
             let mut target = fs::File::create_new(to)?;
-            let copied = fs::File::open(from).and_then(|mut source| io::copy(&mut source, &mut target));
+            let copied =
+                fs::File::open(from).and_then(|mut source| io::copy(&mut source, &mut target));
             if copied.is_err() {
                 drop(target);
                 let _ = fs::remove_file(to);
@@ -121,7 +132,9 @@ pub fn commit(slot: OutputSlot, input_bytes: u64, mode: Mode) -> Result<Committe
         match publish(&slot.temp_path, &path) {
             Ok(()) => break,
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {
-                path = slot.base.join(format!("{}.{}", numbered(&slot.stem, n), slot.ext));
+                path = slot
+                    .base
+                    .join(format!("{}.{}", numbered(&slot.stem, n), slot.ext));
             }
             Err(e) => return Err(e.into()),
         }

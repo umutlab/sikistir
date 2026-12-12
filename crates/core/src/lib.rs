@@ -5,5 +5,6 @@ pub mod output;
 pub mod presets;
 pub mod probe;
 pub mod progress;
+pub mod queue;
 pub mod runner;
 pub mod types;

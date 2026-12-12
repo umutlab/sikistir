@@ -12,7 +12,10 @@ pub fn tools() -> Tools {
         Some(dir) => PathBuf::from(dir).join(format!("{name}.exe")),
         None => PathBuf::from(name),
     };
-    Tools { ffmpeg: find("ffmpeg"), ffprobe: find("ffprobe") }
+    Tools {
+        ffmpeg: find("ffmpeg"),
+        ffprobe: find("ffprobe"),
+    }
 }
 
 pub fn options(mode: Mode) -> JobOptions {
@@ -43,13 +46,34 @@ pub fn video(path: &Path, size: &str, seconds: u32, audio: bool) {
     if audio {
         args.extend(["-f", "lavfi", "-i", tone.as_str()]);
     }
-    args.extend(["-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-pix_fmt", "yuv444p"]);
+    args.extend([
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "10",
+        "-pix_fmt",
+        "yuv444p",
+    ]);
     ffmpeg(&args, path);
 }
 
 pub fn image(path: &Path, source: &str) {
     // `-update 1` keeps names containing `%` from being read as a sequence pattern.
-    ffmpeg(&["-f", "lavfi", "-i", source, "-frames:v", "1", "-update", "1"], path);
+    ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            source,
+            "-frames:v",
+            "1",
+            "-update",
+            "1",
+        ],
+        path,
+    );
 }
 
 /// Adds an EXIF block saying the picture must be turned 90 degrees clockwise.
@@ -57,7 +81,9 @@ pub fn mark_rotated(jpeg: &Path) {
     let bytes = std::fs::read(jpeg).unwrap();
     let mut exif = vec![0xFF, 0xE1, 0x00, 0x22];
     exif.extend(b"Exif\0\0MM\0*\0\0\0\x08\0\x01");
-    exif.extend([0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0x00, 0x06, 0, 0, 0, 0, 0, 0]);
+    exif.extend([
+        0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0x00, 0x06, 0, 0, 0, 0, 0, 0,
+    ]);
     let mut out = bytes[..2].to_vec();
     out.extend(exif);
     out.extend(&bytes[2..]);

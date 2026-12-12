@@ -52,7 +52,9 @@ struct Container {
 }
 
 pub fn probe(tools: &Tools, path: &Path) -> Result<MediaInfo, CoreError> {
-    let bytes = std::fs::metadata(path).map_err(|_| CoreError::Unreadable)?.len();
+    let bytes = std::fs::metadata(path)
+        .map_err(|_| CoreError::Unreadable)?
+        .len();
     let output = command(&tools.ffprobe)
         .args(["-v", "error", "-protocol_whitelist", "file,pipe"])
         .args(["-print_format", "json", "-show_format", "-show_streams"])
@@ -61,16 +63,26 @@ pub fn probe(tools: &Tools, path: &Path) -> Result<MediaInfo, CoreError> {
     if !output.status.success() {
         return Err(CoreError::Unreadable);
     }
-    let report: Report = serde_json::from_slice(&output.stdout).map_err(|_| CoreError::Unreadable)?;
-    let picture = report.streams.iter().find(|s| s.codec_type.as_deref() == Some("video"));
+    let report: Report =
+        serde_json::from_slice(&output.stdout).map_err(|_| CoreError::Unreadable)?;
+    let picture = report
+        .streams
+        .iter()
+        .find(|s| s.codec_type.as_deref() == Some("video"));
     let Some((width, height)) = picture.and_then(|s| s.width.zip(s.height)) else {
         return Err(CoreError::Unreadable);
     };
     Ok(MediaInfo {
-        duration_secs: report.format.and_then(|f| f.duration).and_then(|d| d.parse().ok()),
+        duration_secs: report
+            .format
+            .and_then(|f| f.duration)
+            .and_then(|d| d.parse().ok()),
         width,
         height,
-        has_audio: report.streams.iter().any(|s| s.codec_type.as_deref() == Some("audio")),
+        has_audio: report
+            .streams
+            .iter()
+            .any(|s| s.codec_type.as_deref() == Some("audio")),
         bytes,
     })
 }
