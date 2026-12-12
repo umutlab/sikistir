@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, ErrorKind};
+#[cfg(not(windows))]
+use std::io;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -116,23 +118,40 @@ fn publish(from: &Path, to: &Path) -> std::io::Result<()> {
     match fs::hard_link(from, to) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(e),
-        // FAT32 and some network drives have no hard links.
-        Err(_) => {
-            let mut target = fs::File::create_new(to)?;
-            let copied =
-                fs::File::open(from).and_then(|mut source| io::copy(&mut source, &mut target));
-            if copied.is_err() {
-                drop(target);
-                let _ = fs::remove_file(to);
-            }
-            copied.map(|_| ())
-        }
+        // FAT32, exFAT and some network drives have no hard links.
+        Err(_) => rename_new(from, to),
     }
+}
+
+/// Renames without replacing anything, so the new name never holds half a file.
+#[cfg(windows)]
+fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+
+    let wide = |path: &Path| -> Vec<u16> { path.as_os_str().encode_wide().chain([0]).collect() };
+    let (from, to) = (wide(from), wide(to));
+    // SAFETY: both strings end in a zero and live until the call returns.
+    if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut target = fs::File::create_new(to)?;
+    fs::File::open(from).and_then(|mut source| io::copy(&mut source, &mut target))?;
+    fs::remove_file(from)
 }
 
 /// Gives a finished temporary file its real name, or discards it if compressing did not help.
 pub fn commit(slot: OutputSlot, input_bytes: u64, mode: Mode) -> Result<Committed, CoreError> {
     let bytes = fs::metadata(&slot.temp_path)?.len();
+    if bytes == 0 {
+        return Err(CoreError::Io(std::io::Error::other("ffmpeg wrote nothing")));
+    }
     if mode == Mode::Compress && bytes >= input_bytes {
         return Ok(Committed::NotSmaller);
     }

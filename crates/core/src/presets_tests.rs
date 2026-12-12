@@ -16,7 +16,7 @@ fn opts(mode: Mode, quality: Quality, format: Option<Format>) -> JobOptions {
 }
 
 fn args(format: Format, o: &JobOptions) -> Vec<String> {
-    build_args(Path::new("in file.x"), Path::new("out.x"), format, o)
+    build_args(Path::new("in file.x"), Path::new("out.x"), format, o, &[1])
         .into_iter()
         .map(|a| a.to_string_lossy().into_owned())
         .collect()
@@ -92,7 +92,7 @@ fn mp4_balanced_args() {
     assert_eq!(value_of(&a, "-c:a"), "aac");
     assert_eq!(value_of(&a, "-b:a"), "128k");
     assert_eq!(value_of(&a, "-movflags"), "+faststart");
-    assert!(a.windows(2).any(|w| w == ["-map", "0:a?"]));
+    assert!(a.windows(2).any(|w| w == ["-map", "0:1"]));
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn two_pass_args_share_a_log() {
         Path::new("out.mp4"),
         900,
         Path::new("log"),
-        true,
+        Some(1),
         None,
     )
     .map(|p| {
@@ -217,5 +217,5 @@ fn a_card_is_used_only_for_outputs_it_can_write() {
 #[test]
 fn oversized_pictures_are_refused_before_decoding() {
     let a = args(Format::Jpg, &opts(Mode::Compress, Quality::Balanced, None));
-    assert_eq!(value_of(&a, "-max_pixels"), "268435456");
+    assert_eq!(value_of(&a, "-max_pixels"), "120000000");
 }

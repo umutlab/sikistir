@@ -144,3 +144,27 @@ fn two_copies_of_the_application_never_share_a_temp_file() {
     drop(first);
     assert!(kept.exists(), "one job removed the other job's file");
 }
+
+#[test]
+fn an_empty_result_is_never_published() {
+    let dir = tempdir().unwrap();
+    let input = file(dir.path(), "a.jpg", 10);
+    let slot = Reservations::default()
+        .reserve(&input, Format::Webp, Mode::Convert, None)
+        .unwrap();
+    let final_path = slot.final_path.clone();
+    assert!(commit(slot, 10, Mode::Convert).is_err());
+    assert!(!final_path.exists());
+}
+
+#[test]
+fn renaming_never_replaces_a_file() {
+    let dir = tempdir().unwrap();
+    let from = file(dir.path(), "new", 3);
+    let taken = file(dir.path(), "taken", 5);
+    let error = rename_new(&from, &taken).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+    assert_eq!(fs::metadata(&taken).unwrap().len(), 5);
+    rename_new(&from, &dir.path().join("free")).unwrap();
+    assert!(!from.exists() && dir.path().join("free").exists());
+}

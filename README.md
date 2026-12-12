@@ -16,6 +16,8 @@ Windows için çevrimdışı video ve fotoğraf dönüştürme ve küçültme uy
 - Fotoğrafların çekim tarihi ve konum bilgisi korunmayabilir.
 - AVIF ve JPG çıktılarında saydam alanlar beyaz olur.
 - Hareketli WebP/PNG ve GIF desteklenmiyor.
+- Altyazılar yalnızca MKV'den MKV'ye korunur. Hedef boyut verilince yalnızca ilk ses parçası kalır.
+- Eksik ya da bozuk dosyalar işlenmez.
 - Ekran kartıyla hızlandırma (MP4/MKV) yalnızca NVIDIA ile denendi; AMD ve Intel henüz denenmedi. Çalışmazsa video işlemciyle tamamlanır.
 - HDR videolar (ör. iPhone) 8 bite iner; bazı ekranlarda renkler soluk görünebilir.
 - Uygulama zorla kapatılırsa (Görev Yöneticisi, çökme) `.part` uzantılı yarım dosya kalır; silebilirsiniz.

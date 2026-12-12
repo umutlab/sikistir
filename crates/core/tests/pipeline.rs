@@ -321,3 +321,162 @@ fn a_percent_name_is_a_file_name_not_a_sequence_pattern() {
     let out = probe(&tools(), &path).unwrap();
     assert_eq!((out.width, out.height), (64, 64));
 }
+
+#[test]
+fn a_percent_name_is_saved_under_its_own_name_as_webp() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("my%20dog.jpg");
+    image(&input, "testsrc=size=64x64");
+    let (path, _, after) = saved(run(&input, &convert_to(Format::Webp)));
+    assert!(after > 0, "an empty file was reported as saved");
+    assert_eq!(path, dir.path().join("my%20dog.webp"));
+    assert_eq!(files_in(dir.path()), ["my%20dog.jpg", "my%20dog.webp"]);
+}
+
+#[test]
+fn a_percent_folder_does_not_switch_to_another_file() {
+    let dir = tempdir().unwrap();
+    let (chosen, other) = (dir.path().join("x%d"), dir.path().join("x1"));
+    fs::create_dir(&chosen).unwrap();
+    fs::create_dir(&other).unwrap();
+    image(&other.join("a.jpg"), "testsrc=size=200x100");
+    // Written outside first: ffmpeg would read the folder name as a pattern too.
+    image(&dir.path().join("a.jpg"), "testsrc=size=64x64");
+    fs::rename(dir.path().join("a.jpg"), chosen.join("a.jpg")).unwrap();
+    for format in [Format::Png, Format::Webp] {
+        let (path, _, after) = saved(run(&chosen.join("a.jpg"), &convert_to(format)));
+        assert!(after > 0);
+        let out = probe(&tools(), &path).unwrap();
+        assert_eq!((out.width, out.height), (64, 64), "{format:?}");
+    }
+}
+
+/// Keeps the first `percent` of a file, like an interrupted download.
+fn cut(path: &Path, percent: usize) {
+    let bytes = fs::read(path).unwrap();
+    fs::write(path, &bytes[..bytes.len() * percent / 100]).unwrap();
+}
+
+#[test]
+fn a_half_downloaded_video_is_not_reported_as_compressed() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("v.mp4");
+    let picture = "testsrc=size=320x240:rate=25:duration=20";
+    let index_first = [
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "10",
+        "-movflags",
+        "+faststart",
+    ];
+    ffmpeg(
+        &[&["-f", "lavfi", "-i", picture][..], &index_first].concat(),
+        &input,
+    );
+    cut(&input, 25);
+    let result = run(&input, &options(Mode::Compress));
+    assert!(matches!(result, Err(CoreError::Unreadable)), "{result:?}");
+    assert_eq!(files_in(dir.path()), ["v.mp4"]);
+}
+
+#[test]
+fn a_half_downloaded_photo_is_not_reported_as_converted() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("p.jpg");
+    image(&input, "testsrc2=size=1280x720");
+    cut(&input, 33);
+    let result = run(&input, &convert_to(Format::Png));
+    assert!(result.is_err(), "{result:?}");
+    assert_eq!(files_in(dir.path()), ["p.jpg"]);
+}
+
+#[test]
+fn a_sound_track_nothing_can_decode_is_left_out() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("spatial.mov");
+    let (picture, tone) = ("testsrc=size=320x240:rate=25:duration=1", "sine=duration=1");
+    ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            picture,
+            "-f",
+            "lavfi",
+            "-i",
+            tone,
+            "-map",
+            "0",
+            "-map",
+            "1",
+            "-map",
+            "1",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-c:a",
+            "aac",
+        ],
+        &input,
+    );
+    // Like the APAC track of an iPhone spatial recording: a codec without a decoder.
+    let mut bytes = fs::read(&input).unwrap();
+    let find = |bytes: &[u8], from: usize, tag: &[u8; 4]| {
+        from + bytes[from..].windows(4).position(|w| w == tag).unwrap()
+    };
+    let first = find(&bytes, find(&bytes, 0, b"stsd"), b"mp4a");
+    let second = find(&bytes, find(&bytes, first, b"stsd"), b"mp4a");
+    let config = find(&bytes, second, b"esds");
+    bytes[second..second + 4].copy_from_slice(b"apac");
+    bytes[config..config + 4].copy_from_slice(b"free");
+    fs::write(&input, bytes).unwrap();
+    let opts = convert_to(Format::Mp4);
+    let (path, _, _) = saved(run(&input, &opts));
+    assert!(probe(&tools(), &path).unwrap().has_audio);
+}
+
+#[test]
+fn mkv_keeps_its_subtitles() {
+    let dir = tempdir().unwrap();
+    let text = dir.path().join("s.srt");
+    fs::write(&text, "1\n00:00:00,000 --> 00:00:01,000\nmerhaba\n").unwrap();
+    let input = dir.path().join("v.mkv");
+    let picture = "testsrc=size=640x360:rate=25:duration=2";
+    ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            picture,
+            "-i",
+            text.to_str().unwrap(),
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "10",
+            "-c:s",
+            "srt",
+        ],
+        &input,
+    );
+    let (path, _, _) = saved(run(&input, &options(Mode::Compress)));
+    let streams = Command::new(tools().ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type",
+            "-of",
+            "csv=p=0",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&streams.stdout).contains("subtitle"));
+}

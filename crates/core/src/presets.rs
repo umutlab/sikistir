@@ -6,8 +6,8 @@ use crate::types::{CoreError, Format, HwEncoder, JobOptions, MediaKind, Mode, Qu
 
 const VIDEO_INPUTS: [&str; 5] = ["mp4", "mov", "mkv", "avi", "webm"];
 const IMAGE_INPUTS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff"];
-/// 16384 x 16384, above any camera or screen.
-const MAX_PIXELS: &str = "268435456";
+/// Above 100 megapixel cameras; a 16-bit picture of this size already needs gigabytes.
+const MAX_PIXELS: &str = "120000000";
 const EVEN_SIZE: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
 /// Paints transparent areas white for formats written without alpha.
 const FLATTEN: &str = "format=rgba,split[bg][fg];[bg]drawbox=c=white:t=fill:replace=1[white];\
@@ -60,6 +60,10 @@ pub(crate) fn input_args(input: &Path) -> Vec<OsString> {
         "-nostats",
     ]);
     args.extend(demuxer_args(input));
+    // A damaged photo would otherwise be saved with part of it missing.
+    if kind_of(input) == Some(MediaKind::Image) {
+        args.extend(strings(&["-xerror", "-err_detect", "explode"]));
+    }
     args.push("-i".into());
     args.push(input.into());
     args
@@ -90,7 +94,8 @@ pub(crate) fn demuxer_args(input: &Path) -> Vec<OsString> {
 
 /// Whether the file name contains `%d`, `%03d` or the like.
 fn is_pattern(path: &Path) -> bool {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    // ffmpeg expands patterns in folder names too.
+    let name = path.to_string_lossy();
     name.split('%').skip(1).any(|rest| {
         rest.trim_start_matches(|c: char| c.is_ascii_digit())
             .starts_with('d')
@@ -236,6 +241,9 @@ fn image_codec(format: Format, quality: Quality) -> Vec<OsString> {
         ]),
         Format::Png => strings(&["-c:v", "png", "-compression_level", "9", "-update", "1"]),
         Format::Webp => strings(&[
+            // Without this a `%d` in the name switches to writing a picture sequence.
+            "-f",
+            "webp",
             "-c:v",
             "libwebp",
             "-quality",
@@ -258,12 +266,26 @@ fn image_codec(format: Format, quality: Quality) -> Vec<OsString> {
     }
 }
 
-pub fn build_args(input: &Path, output: &Path, format: Format, opts: &JobOptions) -> Vec<OsString> {
+pub fn build_args(
+    input: &Path,
+    output: &Path,
+    format: Format,
+    opts: &JobOptions,
+    audio_streams: &[u32],
+) -> Vec<OsString> {
     let mut args = input_args(input);
     if format.kind() == MediaKind::Video {
-        args.extend(strings(&[
-            "-map", "0:v:0", "-map", "0:a?", "-sn", "-dn", "-vf",
-        ]));
+        args.extend(strings(&["-map", "0:v:0"]));
+        for stream in audio_streams {
+            args.extend(strings(&["-map", &format!("0:{stream}")]));
+        }
+        // Only MKV to MKV can carry over every kind of subtitle as it is.
+        if format == Format::Mkv && extension(input).as_deref() == Some("mkv") {
+            args.extend(strings(&["-map", "0:s?", "-c:s", "copy"]));
+        } else {
+            args.push("-sn".into());
+        }
+        args.extend(strings(&["-dn", "-vf"]));
         args.push(video_filter(opts.max_edge).into());
         args.extend(video_codec(
             format,
@@ -288,7 +310,7 @@ pub fn two_pass_args(
     output: &Path,
     kbps: u32,
     passlog: &Path,
-    has_audio: bool,
+    audio_stream: Option<u32>,
     max_edge: Option<u32>,
 ) -> [Vec<OsString>; 2] {
     let pass = |number: &str| {
@@ -311,9 +333,9 @@ pub fn two_pass_args(
     let mut first = pass("1");
     first.extend(strings(&["-an", "-f", "null", "NUL"]));
     let mut second = pass("2");
-    if has_audio {
-        let audio = format!("{AUDIO_KBPS}k");
-        second.extend(strings(&["-map", "0:a:0", "-c:a", "aac", "-b:a", &audio]));
+    if let Some(stream) = audio_stream {
+        let (track, audio) = (format!("0:{stream}"), format!("{AUDIO_KBPS}k"));
+        second.extend(strings(&["-map", &track, "-c:a", "aac", "-b:a", &audio]));
     }
     second.extend(strings(&["-movflags", "+faststart"]));
     second.push(output.into());

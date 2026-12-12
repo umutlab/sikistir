@@ -27,6 +27,8 @@ pub struct MediaInfo {
     pub width: u32,
     pub height: u32,
     pub has_audio: bool,
+    /// Stream numbers of the sound tracks ffmpeg can decode.
+    pub audio_streams: Vec<u32>,
     pub bytes: u64,
 }
 
@@ -86,6 +88,7 @@ struct Report {
 
 #[derive(Deserialize)]
 struct Stream {
+    index: Option<u32>,
     codec_type: Option<String>,
     codec_name: Option<String>,
     width: Option<u32>,
@@ -134,6 +137,19 @@ pub(crate) fn probe_cancellable(
     ) {
         return Err(CoreError::Animated);
     }
+    // iPhone spatial recordings add an APAC track that would fail the whole job.
+    let audio_streams: Vec<u32> = report
+        .streams
+        .iter()
+        .filter(|s| s.codec_type.as_deref() == Some("audio"))
+        .filter(|s| {
+            !matches!(
+                s.codec_name.as_deref(),
+                None | Some("apple_apac" | "none" | "unknown")
+            )
+        })
+        .filter_map(|s| s.index)
+        .collect();
     Ok(MediaInfo {
         duration_secs: report
             .format
@@ -141,10 +157,8 @@ pub(crate) fn probe_cancellable(
             .and_then(|d| d.parse().ok()),
         width,
         height,
-        has_audio: report
-            .streams
-            .iter()
-            .any(|s| s.codec_type.as_deref() == Some("audio")),
+        has_audio: !audio_streams.is_empty(),
+        audio_streams,
         bytes,
     })
 }

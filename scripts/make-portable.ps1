@@ -17,5 +17,9 @@ foreach ($file in $files) {
 
 New-Item -ItemType Directory -Force $folder | Out-Null
 Copy-Item -LiteralPath $files -Destination $folder -Force
-Compress-Archive -LiteralPath $folder -DestinationPath $zip -Force
+# Zip a new folder, so nothing left behind in the one above can be shipped.
+$clean = Join-Path ([IO.Path]::GetTempPath()) "sikistir-zip-$([Guid]::NewGuid())\Sikistir-portable"
+New-Item -ItemType Directory -Force $clean | Out-Null
+Copy-Item -LiteralPath $files -Destination $clean
+Compress-Archive -LiteralPath $clean -DestinationPath $zip -Force
 Write-Host "Portable package: $zip"

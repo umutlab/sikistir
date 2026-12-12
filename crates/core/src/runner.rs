@@ -181,7 +181,7 @@ pub fn run_job(
                     &slot.temp_path,
                     kbps,
                     &passlog.0.join("x264"),
-                    info.has_audio,
+                    info.audio_streams.first().copied(),
                     opts.max_edge,
                 );
                 run_ffmpeg(tools, first, duration, cancel, &mut |p| report(p / 2.0))?;
@@ -206,7 +206,7 @@ pub fn run_job(
                 on_progress(shown);
             };
             let mut encode = |opts: &JobOptions| {
-                let args = build_args(input, &slot.temp_path, format, opts);
+                let args = build_args(input, &slot.temp_path, format, opts, &info.audio_streams);
                 run_ffmpeg(tools, args, duration, cancel, &mut report)
             };
             let first = encode(opts);
@@ -229,6 +229,14 @@ pub fn run_job(
                     })?;
                 }
             }
+        }
+    }
+
+    // A half downloaded video converts "successfully" into a shorter one.
+    if let Some(expected) = duration {
+        let got = probe_cancellable(tools, &slot.temp_path, cancel)?.duration_secs;
+        if got.is_some_and(|got| got < expected - (expected * 0.05).max(1.0)) {
+            return Err(CoreError::Unreadable);
         }
     }
 

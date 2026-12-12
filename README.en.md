@@ -16,6 +16,8 @@ An offline video and photo converter and compressor for Windows. Your files neve
 - Capture date and location of photos may not be kept.
 - Transparent areas become white in AVIF and JPG output.
 - Animated WebP/PNG and GIF are not supported.
+- Subtitles are kept only from MKV to MKV. With a target size only the first sound track is kept.
+- Incomplete or damaged files are not processed.
 - Graphics card acceleration (MP4/MKV) has been tried on NVIDIA only; AMD and Intel are untested. If it fails, the video is finished on the processor.
 - HDR videos (for example iPhone) are reduced to 8-bit and may look washed out on some screens.
 - If the app is force-closed (Task Manager, crash), a partial `.part` file stays behind; it is safe to delete.
