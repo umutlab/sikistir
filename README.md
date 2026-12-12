@@ -2,6 +2,8 @@
 
 Windows için çevrimdışı video ve fotoğraf dönüştürme ve küçültme uygulaması. Dosyalarınız bilgisayarınızdan çıkmaz. [English](README.en.md)
 
+**İndir:** [son sürüm](https://github.com/umutlab/sikistir/releases/latest). Kurulum dosyası (`setup.exe`) ya da kurulum gerektirmeyen `portable.zip`. Paketler imzasız olduğu için Windows uyarı gösterebilir.
+
 ## Neler yapar
 
 - Sürükleyip bırakılan dosyaları sıraya alır, ilerlemeyi ve kazanılan boyutu gösterir.

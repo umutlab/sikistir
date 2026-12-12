@@ -2,6 +2,8 @@
 
 An offline video and photo converter and compressor for Windows. Your files never leave your computer. [Türkçe](README.md)
 
+**Download:** [latest release](https://github.com/umutlab/sikistir/releases/latest), as an installer (`setup.exe`) or a no-install `portable.zip`. The packages are unsigned, so Windows may warn you.
+
 ## What it does
 
 - Queues dropped files and shows progress and the space saved.
