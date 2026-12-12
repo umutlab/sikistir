@@ -1,0 +1,139 @@
+use std::ffi::OsString;
+use std::path::Path;
+
+use crate::types::{CoreError, Format, JobOptions, MediaKind, Mode, Quality};
+
+const VIDEO_INPUTS: [&str; 5] = ["mp4", "mov", "mkv", "avi", "webm"];
+const IMAGE_INPUTS: [&str; 7] = ["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff"];
+const EVEN_SIZE: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+/// Paints transparent areas white for formats written without alpha.
+const FLATTEN: &str = "format=rgba,split[bg][fg];[bg]drawbox=c=white:t=fill:replace=1[white];\
+                       [white][fg]overlay=format=auto";
+
+fn extension(path: &Path) -> Option<String> {
+    Some(path.extension()?.to_str()?.to_ascii_lowercase())
+}
+
+pub fn kind_of(path: &Path) -> Option<MediaKind> {
+    let ext = extension(path)?;
+    if VIDEO_INPUTS.contains(&ext.as_str()) {
+        Some(MediaKind::Video)
+    } else if IMAGE_INPUTS.contains(&ext.as_str()) {
+        Some(MediaKind::Image)
+    } else {
+        None
+    }
+}
+
+pub fn output_format(input: &Path, opts: &JobOptions) -> Result<Format, CoreError> {
+    let kind = kind_of(input).ok_or(CoreError::Unsupported)?;
+    if opts.mode == Mode::Convert {
+        return opts.format.filter(|f| f.kind() == kind).ok_or(CoreError::Unsupported);
+    }
+    if kind == MediaKind::Video && opts.target_bytes.is_some() {
+        return Ok(Format::Mp4);
+    }
+    Ok(match extension(input).as_deref() {
+        Some("webm") => Format::Webm,
+        Some("mkv") => Format::Mkv,
+        Some("png") => Format::Png,
+        Some("webp") => Format::Webp,
+        _ if kind == MediaKind::Video => Format::Mp4,
+        _ => Format::Jpg,
+    })
+}
+
+/// Arguments that come before the output-specific part of every run.
+pub(crate) fn input_args(input: &Path) -> Vec<OsString> {
+    let mut args = strings(&[
+        "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats",
+        "-protocol_whitelist", "file,pipe", "-i",
+    ]);
+    args.push(input.into());
+    args
+}
+
+pub(crate) fn strings(items: &[&str]) -> Vec<OsString> {
+    items.iter().map(OsString::from).collect()
+}
+
+fn pick<T>(quality: Quality, table: [T; 3]) -> T {
+    let [high, balanced, small] = table;
+    match quality {
+        Quality::High => high,
+        Quality::Balanced => balanced,
+        Quality::Small => small,
+    }
+}
+
+fn shrink(max_edge: u32) -> String {
+    format!("scale=w='min({max_edge},iw)':h='min({max_edge},ih)':force_original_aspect_ratio=decrease")
+}
+
+pub(crate) fn video_filter(max_edge: Option<u32>) -> String {
+    match max_edge {
+        Some(edge) => format!("{},{EVEN_SIZE}", shrink(edge)),
+        None => EVEN_SIZE.to_string(),
+    }
+}
+
+fn image_filter(format: Format, max_edge: Option<u32>) -> Option<String> {
+    let flatten = matches!(format, Format::Jpg | Format::Avif).then(|| FLATTEN.to_string());
+    let parts: Vec<String> = [max_edge.map(shrink), flatten].into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| parts.join(","))
+}
+
+fn video_codec(format: Format, quality: Quality) -> Vec<OsString> {
+    if format == Format::Webm {
+        let crf = pick(quality, ["28", "34", "40"]);
+        return strings(&[
+            "-c:v", "libvpx-vp9", "-crf", crf, "-b:v", "0", "-row-mt", "1",
+            "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", pick(quality, ["160k", "112k", "80k"]),
+        ]);
+    }
+    let mut args = strings(&[
+        "-c:v", "libx264", "-preset", "medium", "-crf", pick(quality, ["20", "26", "32"]),
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", pick(quality, ["192k", "128k", "96k"]),
+    ]);
+    if format == Format::Mp4 {
+        args.extend(strings(&["-movflags", "+faststart"]));
+    }
+    args
+}
+
+fn image_codec(format: Format, quality: Quality) -> Vec<OsString> {
+    match format {
+        Format::Jpg => strings(&[
+            "-c:v", "mjpeg", "-q:v", pick(quality, ["3", "5", "10"]), "-pix_fmt", "yuvj420p",
+            "-update", "1",
+        ]),
+        Format::Png => strings(&["-c:v", "png", "-compression_level", "9", "-update", "1"]),
+        Format::Webp => strings(&["-c:v", "libwebp", "-quality", pick(quality, ["90", "80", "60"])]),
+        _ => strings(&[
+            "-c:v", "libaom-av1", "-still-picture", "1", "-cpu-used", "6",
+            "-crf", pick(quality, ["22", "30", "40"]), "-b:v", "0", "-pix_fmt", "yuv420p",
+        ]),
+    }
+}
+
+pub fn build_args(input: &Path, output: &Path, format: Format, opts: &JobOptions) -> Vec<OsString> {
+    let mut args = input_args(input);
+    if format.kind() == MediaKind::Video {
+        args.extend(strings(&["-map", "0:v:0", "-map", "0:a?", "-sn", "-dn", "-vf"]));
+        args.push(video_filter(opts.max_edge).into());
+        args.extend(video_codec(format, opts.quality));
+    } else {
+        args.extend(strings(&["-map", "0:v:0", "-frames:v", "1"]));
+        if let Some(filter) = image_filter(format, opts.max_edge) {
+            args.push("-vf".into());
+            args.push(filter.into());
+        }
+        args.extend(image_codec(format, opts.quality));
+    }
+    args.push(output.into());
+    args
+}
+
+#[cfg(test)]
+#[path = "presets_tests.rs"]
+mod tests;
