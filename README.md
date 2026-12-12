@@ -38,6 +38,12 @@ npm run tauri build
 
 Kurulum dosyası `target/release/bundle/nsis/` altında oluşur.
 
+Kurulumsuz (taşınabilir) zip için derlemeden sonra:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/make-portable.ps1
+```
+
 ## Lisans
 
 GPL-3.0-or-later. Paketlenen bileşenler: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

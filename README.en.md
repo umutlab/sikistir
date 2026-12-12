@@ -38,6 +38,12 @@ npm run tauri build
 
 The installer is written to `target/release/bundle/nsis/`.
 
+For a portable zip that needs no installation, run after building:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/make-portable.ps1
+```
+
 ## License
 
 GPL-3.0-or-later. Bundled components: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
