@@ -5,7 +5,7 @@ import type { Api, FileInfo, JobMessage } from './lib/api'
 
 const kinds: Record<string, FileInfo['kind']> = { mp4: 'video', webm: 'video', png: 'image', jpg: 'image' }
 
-function fakeApi(encoder: 'nvenc' | null = null) {
+function fakeApi(encoder: 'nvenc' | null = null, update: { version: string; notes: string } | null = null) {
   let send: (message: JobMessage) => void = () => {}
   let drop: (paths: string[]) => void = () => {}
   const started: { id: number; path: string }[] = []
@@ -22,6 +22,8 @@ function fakeApi(encoder: 'nvenc' | null = null) {
     pickFiles: vi.fn(async () => ['film.mp4']),
     pickFolder: vi.fn(async () => 'C:\\out'),
     hardware: vi.fn(async () => encoder),
+    checkUpdate: vi.fn(async () => update),
+    openDownloadPage: vi.fn(async () => {}),
     onJob: vi.fn(async (handler) => ((send = handler), () => {})),
     onDrop: vi.fn(async (handler) => ((drop = handler), () => {})),
   }
@@ -140,6 +142,36 @@ describe('App', () => {
     expect(screen.queryByLabelText(/Ekran kartını kullan/)).toBeNull()
     fake.drop(['film.mp4'])
     await screen.findByLabelText(/Ekran kartını kullan/)
+  })
+
+  const release = { version: '0.2.0', notes: '- Daha hızlı\n<img src=x>' }
+
+  test('a new version is announced with what changed, as plain text', async () => {
+    const fake = fakeApi(null, release)
+    const { container } = render(App, { api: fake.api })
+    await screen.findByText('Yeni sürüm hazır: 0.2.0')
+    expect(screen.getByText(/Daha hızlı/).textContent).toContain('<img src=x>')
+    expect(container.querySelector('img')).toBeNull()
+    await fireEvent.click(button('İndirme sayfasını aç'))
+    expect(fake.api.openDownloadPage).toHaveBeenCalled()
+    await fireEvent.click(button('Sonra'))
+    expect(screen.queryByText(/Yeni sürüm hazır/)).toBeNull()
+  })
+
+  test('update checks can be turned off and on, and the choice is remembered', async () => {
+    const first = fakeApi(null, release)
+    const view = render(App, { api: first.api })
+    await screen.findByText(/Yeni sürüm hazır/)
+    await fireEvent.click(button('Yeni sürümleri denetle'))
+    expect(screen.queryByText(/Yeni sürüm hazır/)).toBeNull()
+    expect(localStorage.getItem('updates')).toBe('off')
+    view.unmount()
+
+    const second = fakeApi(null, release)
+    render(App, { api: second.api })
+    expect(second.api.checkUpdate).not.toHaveBeenCalled()
+    await fireEvent.click(button('Yeni sürümleri denetle'))
+    await screen.findByText(/Yeni sürüm hazır/)
   })
 
   test('warns that PNG shrinks little and metadata may be lost', async () => {

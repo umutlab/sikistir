@@ -5,9 +5,11 @@
   import Header from './lib/components/Header.svelte'
   import JobList from './lib/components/JobList.svelte'
   import Toolbar from './lib/components/Toolbar.svelte'
+  import UpdateBanner from './lib/components/UpdateBanner.svelte'
   import type { Locale } from './lib/format'
   import { addFiles, applyEvent, isStartable, markQueued, type Job } from './lib/jobs'
   import { defaultSettings, toOptions, type Settings } from './lib/settings'
+  import type { Update } from './lib/update'
 
   let { api = tauriApi }: { api?: Api } = $props()
 
@@ -18,6 +20,8 @@
   let settings = $state.raw<Settings>(defaultSettings)
   let locale = $state<Locale>((stored('locale') as Locale | null) ?? systemLocale)
   let over = $state(false)
+  let update = $state.raw<Update | null>(null)
+  let checksUpdates = $state(stored('updates') !== 'off')
   let encoder = $state<HwEncoder | null>(null)
   // Starts from the clock so ids stay unique if the page is reloaded.
   let nextId = Date.now()
@@ -48,6 +52,23 @@
     localStorage.setItem('locale', locale)
   }
 
+  async function lookForUpdate() {
+    try {
+      const found = await api.checkUpdate()
+      // The user may have turned checks off while the answer was on its way.
+      if (checksUpdates) update = found
+    } catch (error) {
+      console.warn(error)
+    }
+  }
+
+  function toggleUpdates() {
+    checksUpdates = !checksUpdates
+    localStorage.setItem('updates', checksUpdates ? 'on' : 'off')
+    if (checksUpdates) lookForUpdate()
+    else update = null
+  }
+
   function toggleTheme() {
     const root = document.documentElement
     const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
@@ -61,6 +82,7 @@
     if (theme) document.documentElement.dataset.theme = theme
     // Without an answer the option simply stays hidden.
     api.hardware().then((found) => (encoder = found), console.warn)
+    if (checksUpdates) lookForUpdate()
     const listeners = [
       api.onJob((message) => (jobs = applyEvent(jobs, message))),
       api.onDrop(add, (value) => (over = value)),
@@ -69,7 +91,16 @@
   })
 </script>
 
-<Header {locale} onlanguage={toggleLanguage} ontheme={toggleTheme} />
+<Header {locale} {checksUpdates} onlanguage={toggleLanguage} ontheme={toggleTheme} onupdates={toggleUpdates} />
+
+{#if update}
+  <UpdateBanner
+    {update}
+    {locale}
+    ondownload={() => api.openDownloadPage().catch(console.warn)}
+    ondismiss={() => (update = null)}
+  />
+{/if}
 
 <main>
   <DropZone {locale} {over} compact={jobs.length > 0} onpick={async () => add(await api.pickFiles())} />

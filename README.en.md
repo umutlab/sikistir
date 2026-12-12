@@ -45,6 +45,16 @@ To build the installer and the no-install (portable) zip for distribution:
 powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
+## Updates
+
+At startup the app asks GitHub whether a newer version exists; nothing about your files or computer is sent (as with any web request, GitHub sees your IP address). The bell button in the header turns this off. The app does not update itself; it opens the download page.
+
+To publish a version (the repository must be public):
+
+1. Raise the version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. Build the packages with `scripts/build-release.ps1`.
+3. Create a GitHub release tagged like `v0.2.0`, attach the packages and describe the changes. Users see that text.
+
 ## License
 
 GPL-3.0-or-later. Bundled components: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

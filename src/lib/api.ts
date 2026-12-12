@@ -1,8 +1,10 @@
+import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open } from '@tauri-apps/plugin-dialog'
-import { revealItemInDir } from '@tauri-apps/plugin-opener'
+import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+import { checkForUpdate, DOWNLOAD_PAGE, type Update } from './update'
 
 export type Kind = 'video' | 'image'
 export type Mode = 'compress' | 'convert'
@@ -46,6 +48,8 @@ export type Api = {
   pickFolder(): Promise<string | null>
   /** The graphics card encoder that works here, if any. */
   hardware(): Promise<HwEncoder | null>
+  checkUpdate(): Promise<Update | null>
+  openDownloadPage(): Promise<void>
   onJob(handler: (message: JobMessage) => void): Promise<UnlistenFn>
   onDrop(handler: (paths: string[]) => void, hover: (over: boolean) => void): Promise<UnlistenFn>
 }
@@ -58,6 +62,8 @@ export const tauriApi: Api = {
   pickFiles: async () => (await open({ multiple: true })) ?? [],
   pickFolder: () => open({ directory: true }),
   hardware: () => invoke('hardware_encoder'),
+  checkUpdate: async () => checkForUpdate(await getVersion()),
+  openDownloadPage: () => openUrl(DOWNLOAD_PAGE),
   onJob: (handler) => listen<JobMessage>('job', (event) => handler(event.payload)),
   onDrop: (handler, hover) =>
     getCurrentWindow().onDragDropEvent(({ payload }) => {

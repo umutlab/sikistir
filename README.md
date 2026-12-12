@@ -45,6 +45,16 @@ Dağıtılacak kurulum dosyasını ve kurulumsuz (taşınabilir) zip'i birlikte 
 powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
+## Güncellemeler
+
+Uygulama açılışta GitHub'a yeni sürüm olup olmadığını sorar; dosyalarınız ya da bilgisayarınız hakkında bilgi gönderilmez (her web isteğinde olduğu gibi GitHub IP adresinizi görür). Başlıktaki zil düğmesiyle kapatabilirsiniz. Uygulama kendini güncellemez, indirme sayfasını açar.
+
+Yeni sürüm yayınlamak (depo herkese açık olmalı):
+
+1. Sürümü `src-tauri/tauri.conf.json` ve `src-tauri/Cargo.toml` içinde artırın.
+2. `scripts/build-release.ps1` ile paketleri üretin.
+3. GitHub'da `v0.2.0` biçiminde etiketli bir sürüm açın, paketleri ekleyin ve değişiklikleri not olarak yazın. Kullanıcılar bu notu görür.
+
 ## Lisans
 
 GPL-3.0-or-later. Paketlenen bileşenler: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
