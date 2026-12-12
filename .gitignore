@@ -6,3 +6,8 @@ src-tauri/gen/
 coverage/
 .superpowers/
 *.heic
+
+# Internal working notes, kept on the developer machine
+docs/superpowers/
+docs/e2e-checklist.md
+docs/heic-spike.md

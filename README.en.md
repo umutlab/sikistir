@@ -4,6 +4,18 @@ An offline video and photo converter and compressor for Windows. Your files neve
 
 **Download:** [latest release](https://github.com/umutlab/sikistir/releases/latest), as an installer (`setup.exe`) or a no-install `portable.zip`. The packages are unsigned, so Windows may warn you.
 
+## Screenshots
+
+The Turkish interface is shown; English is built in.
+
+| Start screen | Converting |
+|---|---|
+| ![Start screen](docs/screenshots/bos-acik.png) | ![Converting](docs/screenshots/donustur-acik.png) |
+
+| Light theme | Dark theme |
+|---|---|
+| ![Light theme](docs/screenshots/bitti-acik.png) | ![Dark theme](docs/screenshots/bitti-koyu.png) |
+
 ## What it does
 
 - Queues dropped files and shows progress and the space saved.

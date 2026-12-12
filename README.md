@@ -4,6 +4,16 @@ Windows için çevrimdışı video ve fotoğraf dönüştürme ve küçültme uy
 
 **İndir:** [son sürüm](https://github.com/umutlab/sikistir/releases/latest). Kurulum dosyası (`setup.exe`) ya da kurulum gerektirmeyen `portable.zip`. Paketler imzasız olduğu için Windows uyarı gösterebilir.
 
+## Ekran görüntüleri
+
+| Açılış ekranı | Dönüştürme sürerken |
+|---|---|
+| ![Açılış ekranı](docs/screenshots/bos-acik.png) | ![Dönüştürme sürerken](docs/screenshots/donustur-acik.png) |
+
+| Açık tema | Koyu tema |
+|---|---|
+| ![Açık tema](docs/screenshots/bitti-acik.png) | ![Koyu tema](docs/screenshots/bitti-koyu.png) |
+
 ## Neler yapar
 
 - Sürükleyip bırakılan dosyaları sıraya alır, ilerlemeyi ve kazanılan boyutu gösterir.
