@@ -102,6 +102,17 @@ describe('App', () => {
     expect(screen.queryByLabelText('Hedef video boyutu (MB)')).toBeNull()
   })
 
+  test('an unusable target blocks Start and says why', async () => {
+    await withFiles('film.mp4')
+    const field = screen.getByLabelText('Hedef video boyutu (MB)')
+    await fireEvent.input(field, { target: { value: 'küçük olsun' } })
+    expect(screen.getByRole('alert').textContent).toContain('Sayı girin')
+    expect(button('Başlat')).toBeDisabled()
+    await fireEvent.input(field, { target: { value: '25 MB' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(button('Başlat')).not.toHaveProperty('disabled', true)
+  })
+
   test('warns that PNG shrinks little and metadata may be lost', async () => {
     await withFiles('a.png')
     expect(screen.getByText(/PNG kayıpsızdır/)).toBeTruthy()

@@ -194,3 +194,108 @@ fn playlist_cannot_reach_network() {
         "ffmpeg opened a network connection"
     );
 }
+
+#[test]
+fn animated_images_are_rejected_instead_of_flattened() {
+    let dir = tempdir().unwrap();
+    let webp = dir.path().join("a.webp");
+    ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=64x48:rate=5:duration=2",
+            "-loop",
+            "0",
+        ],
+        &webp,
+    );
+    let png = dir.path().join("b.png");
+    ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=64x48:rate=5:duration=2",
+            "-plays",
+            "0",
+            "-f",
+            "apng",
+        ],
+        &png,
+    );
+    for input in [webp, png] {
+        let got = run(&input, &options(Mode::Compress));
+        assert!(
+            matches!(got, Err(CoreError::Animated)),
+            "{input:?}: {got:?}"
+        );
+    }
+    assert_eq!(files_in(dir.path()), ["a.webp", "b.png"]);
+}
+
+#[test]
+fn hard_to_compress_video_still_fits_the_target() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("noise.mp4");
+    let noise = "nullsrc=s=1280x720:d=5:r=30,geq=random(1)*255:128:128";
+    ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            noise,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "10",
+            "-pix_fmt",
+            "yuv420p",
+        ],
+        &input,
+    );
+    for target in [1_000_000, 1_500_000] {
+        let opts = JobOptions {
+            target_bytes: Some(target),
+            ..options(Mode::Compress)
+        };
+        // Either it fits or the user is told; never an oversized "success".
+        match run(&input, &opts) {
+            Ok(Outcome::Saved { path, after, .. }) => {
+                assert!(after <= target, "{after} > {target}");
+                fs::remove_file(path).unwrap();
+            }
+            Err(CoreError::TargetTooSmall) => {}
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(files_in(dir.path()), ["noise.mp4"]);
+    }
+}
+
+#[test]
+fn surround_audio_converts_to_webm() {
+    let dir = tempdir().unwrap();
+    let input = dir.path().join("film.mkv");
+    ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=160x90:duration=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=channel_layout=5.1(side):sample_rate=48000",
+            "-t",
+            "1",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "ac3",
+        ],
+        &input,
+    );
+    saved(run(&input, &convert_to(Format::Webm)));
+}

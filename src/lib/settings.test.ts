@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { defaultSettings, toOptions } from './settings'
+import { defaultSettings, parseTarget, toOptions } from './settings'
 
 describe('toOptions', () => {
   test('compress passes the target only to videos', () => {
@@ -21,5 +21,17 @@ describe('toOptions', () => {
       mode: 'convert', quality: 'balanced', format: 'jpg', maxEdge: 1920, outputDir: 'C:\\out',
     })
     expect(toOptions(settings, 'video').format).toBe('mp4')
+  })
+})
+
+describe('parseTarget', () => {
+  test('accepts a unit and either decimal mark', () => {
+    for (const text of ['25', '25 MB', '25mb', ' 25 Mb ']) expect(parseTarget(text)).toBe(25_000_000)
+    expect(parseTarget('2,5 MB')).toBe(2_500_000)
+  })
+
+  test('tells empty apart from unusable', () => {
+    expect(parseTarget('  ')).toBeUndefined()
+    for (const text of ['abc', '0', '-3', '25 GB']) expect(parseTarget(text)).toBeNull()
   })
 })

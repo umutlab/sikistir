@@ -76,6 +76,8 @@ pub struct JobOptions {
 pub enum CoreError {
     #[error("unsupported file or format")]
     Unsupported,
+    #[error("animated images are not supported")]
+    Animated,
     #[error("file could not be read")]
     Unreadable,
     #[error("duration is unknown")]

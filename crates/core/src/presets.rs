@@ -113,6 +113,9 @@ fn video_codec(format: Format, quality: Quality) -> Vec<OsString> {
             "1",
             "-pix_fmt",
             "yuv420p",
+            // libopus refuses layouts such as 5.1(side), the usual one for AC3 and DTS.
+            "-af",
+            "aformat=channel_layouts=7.1|5.1|stereo|mono",
             "-c:a",
             "libopus",
             "-b:a",
@@ -211,13 +214,13 @@ pub fn two_pass_args(
         args.extend(strings(&[
             "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
         ]));
+        let rate = format!("{kbps}k");
+        // The buffer limit keeps hard material near the requested rate.
+        let buffer = format!("{}k", u64::from(kbps) * 2);
         args.extend(strings(&[
-            "-b:v",
-            &format!("{kbps}k"),
-            "-pass",
-            number,
-            "-passlogfile",
+            "-b:v", &rate, "-maxrate", &rate, "-bufsize", &buffer,
         ]));
+        args.extend(strings(&["-pass", number, "-passlogfile"]));
         args.push(passlog.into());
         args
     };

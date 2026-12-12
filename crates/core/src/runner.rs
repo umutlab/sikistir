@@ -9,7 +9,8 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
-use crate::bitrate::video_kbps;
+use crate::bitrate::{MIN_VIDEO_KBPS, video_kbps};
+use crate::job;
 use crate::output::{Committed, Reservations, commit};
 use crate::presets::{build_args, output_format, two_pass_args};
 use crate::probe::{Tools, command, probe};
@@ -40,6 +41,7 @@ pub enum Outcome {
 }
 
 const LOG_LINES: usize = 30;
+const TARGET_ATTEMPTS: u32 = 2;
 const POLL: Duration = Duration::from_millis(100);
 
 /// Runs one ffmpeg process to completion, reporting percent and honouring cancellation.
@@ -55,6 +57,7 @@ fn run_ffmpeg(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
+    job::adopt(&child);
     let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
         return Err(CoreError::Io(std::io::Error::other(
             "ffmpeg pipes are missing",
@@ -161,22 +164,38 @@ pub fn run_job(
     let slot = reservations.reserve(input, format, opts.mode, opts.output_dir.as_deref())?;
 
     match kbps {
-        Some(kbps) => {
-            let passlog = PassLog::new()?;
-            let [first, second] = two_pass_args(
-                input,
-                &slot.temp_path,
-                kbps,
-                &passlog.0.join("x264"),
-                info.has_audio,
-                opts.max_edge,
-            );
-            run_ffmpeg(tools, first, duration, cancel, &mut |p| {
-                on_progress(p / 2.0)
-            })?;
-            run_ffmpeg(tools, second, duration, cancel, &mut |p| {
-                on_progress(50.0 + p / 2.0)
-            })?;
+        Some(mut kbps) => {
+            let limit = target.unwrap_or(u64::MAX);
+            let mut shown = 0.0_f32;
+            // A retry must not move the progress bar backwards.
+            let mut report = |p: f32| {
+                shown = shown.max(p);
+                on_progress(shown);
+            };
+            for attempt in 1.. {
+                let passlog = PassLog::new()?;
+                let [first, second] = two_pass_args(
+                    input,
+                    &slot.temp_path,
+                    kbps,
+                    &passlog.0.join("x264"),
+                    info.has_audio,
+                    opts.max_edge,
+                );
+                run_ffmpeg(tools, first, duration, cancel, &mut |p| report(p / 2.0))?;
+                run_ffmpeg(tools, second, duration, cancel, &mut |p| {
+                    report(50.0 + p / 2.0)
+                })?;
+                let size = std::fs::metadata(&slot.temp_path)?.len();
+                if size <= limit {
+                    break;
+                }
+                // Aim lower by the amount it overshot, once. An oversized file is never kept.
+                kbps = (f64::from(kbps) * limit as f64 / size as f64 * 0.95) as u32;
+                if attempt == TARGET_ATTEMPTS || kbps < MIN_VIDEO_KBPS {
+                    return Err(CoreError::TargetTooSmall);
+                }
+            }
         }
         None => {
             let args = build_args(input, &slot.temp_path, format, opts);

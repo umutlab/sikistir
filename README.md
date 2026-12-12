@@ -15,7 +15,9 @@ Windows için çevrimdışı video ve fotoğraf dönüştürme ve küçültme uy
 - HEIC (iPhone) fotoğrafları henüz desteklenmiyor.
 - Fotoğrafların çekim tarihi ve konum bilgisi korunmayabilir.
 - AVIF ve JPG çıktılarında saydam alanlar beyaz olur.
-- Hareketli GIF/WebP desteklenmiyor.
+- Hareketli WebP/PNG ve GIF desteklenmiyor.
+- HDR videolar (ör. iPhone) 8 bite iner; bazı ekranlarda renkler soluk görünebilir.
+- Uygulama zorla kapatılırsa (Görev Yöneticisi, çökme) `.part` uzantılı yarım dosya kalır; silebilirsiniz.
 - Kurulum dosyası imzasızdır; Windows ilk açılışta uyarı gösterebilir.
 
 ## Kaynaktan derleme

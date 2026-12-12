@@ -20,9 +20,11 @@ export const defaultSettings: Settings = {
   outputDir: null,
 }
 
-function targetBytes(text: string): number | undefined {
-  const megabytes = Number(text.replace(',', '.'))
-  return Number.isFinite(megabytes) && megabytes > 0 ? Math.round(megabytes * 1_000_000) : undefined
+/** Bytes for "25", "2,5 MB" and the like; undefined when empty, null when unusable. */
+export function parseTarget(text: string): number | null | undefined {
+  if (!text.trim()) return undefined
+  const megabytes = Number(text.trim().replace(/\s*mb$/i, '').replace(',', '.'))
+  return Number.isFinite(megabytes) && megabytes > 0 ? Math.round(megabytes * 1_000_000) : null
 }
 
 export function toOptions(settings: Settings, kind: Kind): Options {
@@ -31,8 +33,8 @@ export function toOptions(settings: Settings, kind: Kind): Options {
   if (mode === 'convert') {
     options.format = kind === 'video' ? settings.videoFormat : settings.imageFormat
   } else if (kind === 'video') {
-    const bytes = targetBytes(settings.targetMb)
-    if (bytes !== undefined) options.targetBytes = bytes
+    const bytes = parseTarget(settings.targetMb)
+    if (bytes) options.targetBytes = bytes
   }
   if (maxEdge > 0) options.maxEdge = maxEdge
   if (outputDir) options.outputDir = outputDir

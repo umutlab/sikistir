@@ -3,7 +3,7 @@
   import type { Locale } from '../format'
   import { t } from '../i18n'
   import { isStartable, type Job } from '../jobs'
-  import type { Settings } from '../settings'
+  import { parseTarget, type Settings } from '../settings'
 
   type Props = {
     settings: Settings
@@ -28,12 +28,17 @@
       ? jobs.some((job) => job.kind === 'image' && job.name.toLowerCase().endsWith('.png'))
       : hasImage && settings.imageFormat === 'png',
   )
+  const badTarget = $derived(
+    settings.mode === 'compress' && hasVideo && parseTarget(settings.targetMb) === null,
+  )
   const value = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement).value
 </script>
 
 <footer>
   {#if writesPng}<p class="note">{t('note.png', locale)}</p>{/if}
   {#if hasImage}<p class="note">{t('note.metadata', locale)}</p>{/if}
+
+  {#if badTarget}<p class="note bad" role="alert">{t('target.invalid', locale)}</p>{/if}
 
   <div class="fields">
     <fieldset>
@@ -80,6 +85,7 @@
           type="text"
           inputmode="decimal"
           size="12"
+          aria-invalid={badTarget}
           placeholder={t('target.placeholder', locale)}
           value={settings.targetMb}
           oninput={(e) => onchange({ targetMb: value(e) })}
@@ -103,7 +109,7 @@
     {#if settings.outputDir}
       <button class="ghost" onclick={() => onchange({ outputDir: null })}>{t('output.beside', locale)}</button>
     {/if}
-    <button class="primary" disabled={!jobs.some(isStartable)} onclick={onstart}>{t('button.start', locale)}</button>
+    <button class="primary" disabled={badTarget || !jobs.some(isStartable)} onclick={onstart}>{t('button.start', locale)}</button>
   </div>
 </footer>
 
@@ -120,6 +126,9 @@
     margin: 0;
     color: var(--muted);
     font-size: 0.8125rem;
+  }
+  .note.bad {
+    color: var(--danger);
   }
   .fields,
   .actions {

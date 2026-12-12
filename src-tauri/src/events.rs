@@ -57,6 +57,7 @@ impl JobMessage {
 fn failure(error: CoreError) -> Payload {
     let code = match &error {
         CoreError::Unsupported => "unsupported",
+        CoreError::Animated => "animated",
         CoreError::Unreadable => "unreadable",
         CoreError::NoDuration => "noDuration",
         CoreError::TargetTooSmall => "targetTooSmall",
@@ -111,6 +112,7 @@ mod tests {
     fn every_error_has_a_code() {
         let cases = [
             (CoreError::Unsupported, "unsupported"),
+            (CoreError::Animated, "animated"),
             (CoreError::Unreadable, "unreadable"),
             (CoreError::NoDuration, "noDuration"),
             (CoreError::TargetTooSmall, "targetTooSmall"),

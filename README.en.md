@@ -15,7 +15,9 @@ An offline video and photo converter and compressor for Windows. Your files neve
 - HEIC (iPhone) photos are not supported yet.
 - Capture date and location of photos may not be kept.
 - Transparent areas become white in AVIF and JPG output.
-- Animated GIF/WebP is not supported.
+- Animated WebP/PNG and GIF are not supported.
+- HDR videos (for example iPhone) are reduced to 8-bit and may look washed out on some screens.
+- If the app is force-closed (Task Manager, crash), a partial `.part` file stays behind; it is safe to delete.
 - The installer is unsigned, so Windows may warn on first launch.
 
 ## Building from source

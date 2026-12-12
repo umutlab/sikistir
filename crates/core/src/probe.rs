@@ -3,6 +3,7 @@ use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 
+use crate::job;
 use crate::types::CoreError;
 
 #[derive(Debug, Clone)]
@@ -42,6 +43,7 @@ struct Report {
 #[derive(Deserialize)]
 struct Stream {
     codec_type: Option<String>,
+    codec_name: Option<String>,
     width: Option<u32>,
     height: Option<u32>,
 }
@@ -55,11 +57,15 @@ pub fn probe(tools: &Tools, path: &Path) -> Result<MediaInfo, CoreError> {
     let bytes = std::fs::metadata(path)
         .map_err(|_| CoreError::Unreadable)?
         .len();
-    let output = command(&tools.ffprobe)
+    let child = command(&tools.ffprobe)
         .args(["-v", "error", "-protocol_whitelist", "file,pipe"])
         .args(["-print_format", "json", "-show_format", "-show_streams"])
         .arg(path)
-        .output()?;
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    job::adopt(&child);
+    let output = child.wait_with_output()?;
     if !output.status.success() {
         return Err(CoreError::Unreadable);
     }
@@ -72,6 +78,13 @@ pub fn probe(tools: &Tools, path: &Path) -> Result<MediaInfo, CoreError> {
     let Some((width, height)) = picture.and_then(|s| s.width.zip(s.height)) else {
         return Err(CoreError::Unreadable);
     };
+    // Writing one frame of an animation would pass off the loss as compression.
+    if matches!(
+        picture.and_then(|s| s.codec_name.as_deref()),
+        Some("apng" | "webp_anim")
+    ) {
+        return Err(CoreError::Animated);
+    }
     Ok(MediaInfo {
         duration_secs: report
             .format

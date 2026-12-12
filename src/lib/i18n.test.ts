@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { errorKey, messages, t } from './i18n'
 
-const codes = ['unsupported', 'unreadable', 'noDuration', 'targetTooSmall', 'ffmpeg', 'io']
+const codes = ['unsupported', 'unreadable', 'noDuration', 'targetTooSmall', 'ffmpeg', 'io', 'animated']
 
 describe('translations', () => {
   test('both languages have the same keys and no blanks', () => {
