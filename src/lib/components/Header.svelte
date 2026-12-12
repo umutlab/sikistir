@@ -1,0 +1,35 @@
+<script lang="ts">
+  import Languages from '@lucide/svelte/icons/languages'
+  import SunMoon from '@lucide/svelte/icons/sun-moon'
+  import type { Locale } from '../format'
+  import { t } from '../i18n'
+
+  let { locale, onlanguage, ontheme }: { locale: Locale; onlanguage: () => void; ontheme: () => void } =
+    $props()
+</script>
+
+<header>
+  <h1>Sıkıştır</h1>
+  <button class="ghost" aria-label={t('button.language', locale)} title={t('button.language', locale)} onclick={onlanguage}>
+    <Languages size={18} aria-hidden="true" />
+    <span>{locale.toUpperCase()}</span>
+  </button>
+  <button class="ghost" aria-label={t('button.theme', locale)} title={t('button.theme', locale)} onclick={ontheme}>
+    <SunMoon size={18} aria-hidden="true" />
+  </button>
+</header>
+
+<style>
+  header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 {
+    margin: 0 auto 0 0;
+    font-size: 1.125rem;
+    color: var(--primary);
+  }
+</style>

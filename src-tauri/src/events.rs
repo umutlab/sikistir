@@ -66,7 +66,8 @@ fn failure(error: CoreError) -> Payload {
     };
     let log = match error {
         CoreError::FfmpegFailed { log } => log,
-        other => other.to_string(),
+        CoreError::Io(cause) => cause.to_string(),
+        _ => String::new(),
     };
     Payload::Failed { code, log }
 }
@@ -119,6 +120,8 @@ mod tests {
         for (error, code) in cases {
             assert_eq!(wire(JobEvent::Failed(error))["code"], code);
         }
+        // Internal wording is not shown under "Details"; the code already has a message.
+        assert_eq!(wire(JobEvent::Failed(CoreError::Unreadable))["log"], "");
         let failed = wire(JobEvent::Failed(CoreError::FfmpegFailed {
             log: "boom".into(),
         }));

@@ -1,4 +1,95 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
+  import { tauriApi, type Api } from './lib/api'
+  import DropZone from './lib/components/DropZone.svelte'
+  import Header from './lib/components/Header.svelte'
+  import JobList from './lib/components/JobList.svelte'
+  import Toolbar from './lib/components/Toolbar.svelte'
+  import type { Locale } from './lib/format'
+  import { addFiles, applyEvent, isStartable, markQueued, type Job } from './lib/jobs'
+  import { defaultSettings, toOptions, type Settings } from './lib/settings'
+
+  let { api = tauriApi }: { api?: Api } = $props()
+
+  const stored = (key: string) => localStorage.getItem(key)
+  const systemLocale: Locale = navigator.language.startsWith('tr') ? 'tr' : 'en'
+
+  let jobs = $state.raw<Job[]>([])
+  let settings = $state.raw<Settings>(defaultSettings)
+  let locale = $state<Locale>((stored('locale') as Locale | null) ?? systemLocale)
+  let over = $state(false)
+  // Starts from the clock so ids stay unique if the page is reloaded.
+  let nextId = Date.now()
+
+  $effect(() => {
+    document.documentElement.lang = locale
+  })
+
+  async function add(paths: string[]) {
+    if (paths.length === 0) return
+    const infos = await api.inspect(paths)
+    jobs = addFiles(jobs, infos)
+  }
+
+  async function run(job: Job) {
+    if (!job.kind) return
+    const id = nextId++
+    jobs = markQueued(jobs, job.path, id)
+    try {
+      await api.start(id, job.path, toOptions(settings, job.kind))
+    } catch (error) {
+      jobs = applyEvent(jobs, { id, type: 'failed', code: String(error), log: '' })
+    }
+  }
+
+  function toggleLanguage() {
+    locale = locale === 'tr' ? 'en' : 'tr'
+    localStorage.setItem('locale', locale)
+  }
+
+  function toggleTheme() {
+    const root = document.documentElement
+    const systemDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    const current = root.dataset.theme ?? (systemDark ? 'dark' : 'light')
+    root.dataset.theme = current === 'dark' ? 'light' : 'dark'
+    localStorage.setItem('theme', root.dataset.theme)
+  }
+
+  onMount(() => {
+    const theme = stored('theme')
+    if (theme) document.documentElement.dataset.theme = theme
+    const listeners = [
+      api.onJob((message) => (jobs = applyEvent(jobs, message))),
+      api.onDrop(add, (value) => (over = value)),
+    ]
+    return () => listeners.forEach((listener) => listener.then((unlisten) => unlisten()))
+  })
 </script>
 
-<main><h1>Sıkıştır</h1></main>
+<Header {locale} onlanguage={toggleLanguage} ontheme={toggleTheme} />
+
+<main>
+  <DropZone {locale} {over} compact={jobs.length > 0} onpick={async () => add(await api.pickFiles())} />
+  {#if jobs.length > 0}
+    <JobList
+      {jobs}
+      {locale}
+      oncancel={(job) => api.cancel(job.id!)}
+      onremove={(job) => (jobs = jobs.filter((other) => other.path !== job.path))}
+      onretry={run}
+      onreveal={(path) => api.reveal(path)}
+    />
+  {/if}
+</main>
+
+<Toolbar
+  {settings}
+  {jobs}
+  {locale}
+  onchange={(change) => (settings = { ...settings, ...change })}
+  onfolder={async () => {
+    const folder = await api.pickFolder()
+    if (folder) settings = { ...settings, outputDir: folder }
+  }}
+  onstart={() => jobs.filter(isStartable).forEach(run)}
+/>

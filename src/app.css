@@ -1,0 +1,147 @@
+:root {
+  --bg: #f0fdfa;
+  --surface: #ffffff;
+  --text: #134e4a;
+  --muted: #44635f;
+  --primary: #0f766e;
+  --on-primary: #ffffff;
+  --action: #c2410c;
+  --danger: #b91c1c;
+  --border: #cfe9e4;
+  --border-strong: #8cbdb5;
+  --tint: #d5f5ee;
+  --focus: #c2410c;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0b1716;
+    --surface: #122321;
+    --text: #e6fffa;
+    --muted: #a7c9c4;
+    --primary: #2dd4bf;
+    --on-primary: #0b1716;
+    --danger: #fca5a5;
+    --border: #21403c;
+    --border-strong: #3f6f68;
+    --tint: #173532;
+    --focus: #fdba74;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0b1716;
+  --surface: #122321;
+  --text: #e6fffa;
+  --muted: #a7c9c4;
+  --primary: #2dd4bf;
+  --on-primary: #0b1716;
+  --danger: #fca5a5;
+  --border: #21403c;
+  --border-strong: #3f6f68;
+  --tint: #173532;
+  --focus: #fdba74;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 Inter, 'Segoe UI', sans-serif;
+  user-select: none;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 16px;
+}
+
+button,
+select,
+input[type='text'] {
+  font: inherit;
+  color: var(--text);
+  min-height: 36px;
+  border-radius: 8px;
+}
+
+select,
+input[type='text'] {
+  padding: 4px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 36px;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms, filter 150ms;
+}
+
+button.ghost {
+  padding: 4px 8px;
+}
+
+button.ghost:hover,
+button.secondary:hover {
+  background: var(--tint);
+}
+
+button.secondary {
+  border-color: var(--border-strong);
+}
+
+button.primary {
+  background: var(--action);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+button.primary:hover:enabled {
+  filter: brightness(1.08);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
